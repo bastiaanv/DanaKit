@@ -14,6 +14,7 @@ extension DanaKitPumpManager {
                 switch result {
                 case .success:
                     self.syncUserOptions()
+                    self.syncBasalSettings()
                     var events = self.syncHistory()
 
                     if let tempBasalEvent = self.getTempBasalEvent() {
@@ -53,7 +54,7 @@ extension DanaKitPumpManager {
                             this,
                             hasNewPumpEvents: events,
                             lastReconciliation: this.state.lastStatusDate,
-                            replacePendingEvents: true,
+                            replacePendingEvents: true
                         ) { error in
                             if let error = error {
                                 this.handlePumpDelegateError(method: "hasNewPumpEvents", error)
@@ -62,7 +63,7 @@ extension DanaKitPumpManager {
                         delegate.pumpManager(
                             this,
                             didReadReservoirValue: this.state.reservoirLevel,
-                            at: this.state.lastStatusDate,
+                            at: this.state.lastStatusDate
                         ) { result in
                             switch result {
                             case let .failure(error):
@@ -84,6 +85,25 @@ extension DanaKitPumpManager {
         }
     }
 
+    private func syncBasalSettings() {
+        do {
+            let basals = try bluetooth.writeMessage(DanaBasalGetRate())
+            guard basals.success else {
+                log.error("Failed to fetch user options...")
+                return
+            }
+
+            guard let data = basals.data as? PacketBasalGetRate else {
+                log.error("Received unexpected data while fetching user options...")
+                return
+            }
+
+            state.basalRateOptions = BasalRate(max: data.maxBasal, step: data.basalStep)
+        } catch {
+            log.warning("Failed to fetch basal getRates: \(error)")
+        }
+    }
+
     private func syncTime() {
         syncPumpTime { error in
             if let error = error {
@@ -93,10 +113,7 @@ extension DanaKitPumpManager {
     }
 
     private func shouldSyncTime() -> Bool {
-        guard state.allowAutomaticTimeSync else {
-            return false
-        }
-        guard let pumpTime = state.pumpTime else {
+        guard state.allowAutomaticTimeSync, let pumpTime = state.pumpTime else {
             return false
         }
 

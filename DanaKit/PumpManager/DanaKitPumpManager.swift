@@ -135,34 +135,34 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     }
 
     #if targetEnvironment(simulator)
-    /// Simulator only: there is no CoreBluetooth here, so fabricate a connected, primed Dana-i and
-    /// report success after a short delay. This lets the setup flow finish and makes the pump
-    /// settings screens reachable without real hardware. Compiled out of device builds entirely.
-    public func connectSimulated(_ completion: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            self.state.deviceName = "DanaSim01"
-            self.state.bleIdentifier = "SIMULATOR"
-            self.state.hwModel = 0x09 // Dana-i (BLE5)
-            self.state.pumpProtocol = 0x0A
-            self.state.isConnected = true
-            self.state.reservoirLevel = 215
-            self.state.batteryRemaining = 85
-            self.state.batteryAge = Date.now
-            self.state.isPumpSuspended = false
-            self.state.bolusState = .noBolus
-            self.state.lastStatusDate = Date.now
-            self.state.pumpTime = Date.now
-            self.notifyStateDidChange()
-            completion()
+        /// Simulator only: there is no CoreBluetooth here, so fabricate a connected, primed Dana-i and
+        /// report success after a short delay. This lets the setup flow finish and makes the pump
+        /// settings screens reachable without real hardware. Compiled out of device builds entirely.
+        public func connectSimulated(_ completion: @escaping () -> Void) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                self.state.deviceName = "DanaSim01"
+                self.state.bleIdentifier = "SIMULATOR"
+                self.state.hwModel = 0x09 // Dana-i (BLE5)
+                self.state.pumpProtocol = 0x0A
+                self.state.isConnected = true
+                self.state.reservoirLevel = 215
+                self.state.batteryRemaining = 85
+                self.state.batteryAge = Date.now
+                self.state.isPumpSuspended = false
+                self.state.bolusState = .noBolus
+                self.state.lastStatusDate = Date.now
+                self.state.pumpTime = Date.now
+                self.notifyStateDidChange()
+                completion()
+            }
         }
-    }
     #endif
 
     func finishV3Pairing(_ pairingKey: Data, _ randomPairingKey: Data) throws {
         try bluetooth.finishV3Pairing(pairingKey, randomPairingKey)
     }
 
-    // Not persisted
+    /// Not persisted
     var provideHeartbeat: Bool = false
 
     private var lastHeartbeat: Date = .distantPast
@@ -241,9 +241,9 @@ extension DanaKitPumpManager: PumpManager {
     }
 
     public static var onboardingSupportedBasalRates: [Double] {
-        // 0.01 units for rates between 0.00-3U/hr
+        // 0.01 units for rates between 0.04-16U/hr
         // 0 U/hr is a supported scheduled basal rate
-        (0 ... 300).map { Double($0) / 100 }
+        (4 ... 1600).map { Double($0) / 100 }
     }
 
     public static var onboardingSupportedBolusVolumes: [Double] {
@@ -266,7 +266,11 @@ extension DanaKitPumpManager: PumpManager {
     }
 
     public var supportedBasalRates: [Double] {
-        DanaKitPumpManager.onboardingSupportedBasalRates
+        guard let options = state.basalRateOptions else {
+            return DanaKitPumpManager.onboardingSupportedBasalRates
+        }
+
+        return Array(stride(from: max(0.04, options.step), to: options.max, by: options.step))
     }
 
     public var supportedBolusVolumes: [Double] {
@@ -348,11 +352,11 @@ extension DanaKitPumpManager: PumpManager {
 
     public func ensureCurrentPumpData(completion: ((Date?) -> Void)?) {
         #if targetEnvironment(simulator)
-        // No pump to poll in the simulator; report fresh data so Trio's periodic status polls and
-        // the settings screen don't hang or error against the absent device.
-        state.lastStatusDate = Date.now
-        completion?(state.lastStatusDate)
-        return
+            // No pump to poll in the simulator; report fresh data so Trio's periodic status polls and
+            // the settings screen don't hang or error against the absent device.
+            state.lastStatusDate = Date.now
+            completion?(state.lastStatusDate)
+            return
         #endif
 
         guard Date.now.timeIntervalSince(state.lastStatusDate) > .minutes(4) else {
@@ -477,7 +481,7 @@ extension DanaKitPumpManager: PumpManager {
                                     self,
                                     hasNewPumpEvents: [event],
                                     lastReconciliation: self.state.lastStatusDate,
-                                    replacePendingEvents: false,
+                                    replacePendingEvents: false
                                 ) { error in
                                     if let error = error {
                                         self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
@@ -619,7 +623,7 @@ extension DanaKitPumpManager: PumpManager {
                     self,
                     hasNewPumpEvents: [NewPumpEvent.bolus(dose: dose, date: dose.startDate)],
                     lastReconciliation: self.state.lastStatusDate,
-                    replacePendingEvents: true,
+                    replacePendingEvents: true
                 ) { error in
                     if let error = error {
                         self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
@@ -979,7 +983,7 @@ extension DanaKitPumpManager: PumpManager {
                 self,
                 hasNewPumpEvents: events,
                 lastReconciliation: self.state.lastStatusDate,
-                replacePendingEvents: true,
+                replacePendingEvents: true
             ) { error in
                 if let error = error {
                     self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
@@ -1058,7 +1062,7 @@ extension DanaKitPumpManager: PumpManager {
                                 self,
                                 hasNewPumpEvents: events,
                                 lastReconciliation: self.state.lastStatusDate,
-                                replacePendingEvents: true,
+                                replacePendingEvents: true
                             ) { error in
                                 if let error = error {
                                     self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
@@ -1127,7 +1131,7 @@ extension DanaKitPumpManager: PumpManager {
                                     dose: self.state.basalDose.toDoseEntry(endDate: nil)
                                 )],
                                 lastReconciliation: self.state.lastStatusDate,
-                                replacePendingEvents: true,
+                                replacePendingEvents: true
                             ) { error in
                                 if let error = error {
                                     self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
@@ -1476,7 +1480,7 @@ public extension DanaKitPumpManager {
             let status = self.status(self.state)
             let oldStatus = self.status(self.oldState)
 
-            self.stateObservers.forEach { observer in
+            for observer in self.stateObservers {
                 observer.stateDidUpdate(self.state, self.oldState)
             }
 
@@ -1490,7 +1494,7 @@ public extension DanaKitPumpManager {
                 delegate.pumpManager(self, didUpdate: status, oldStatus: oldStatus)
             }
 
-            self.statusObservers.forEach { observer in
+            for observer in self.statusObservers {
                 observer.pumpManager(self, didUpdate: status, oldStatus: oldStatus)
             }
 
@@ -1551,7 +1555,7 @@ public extension DanaKitPumpManager {
                 self,
                 hasNewPumpEvents: events,
                 lastReconciliation: self.state.lastStatusDate,
-                replacePendingEvents: true,
+                replacePendingEvents: true
             ) { error in
                 if let error = error {
                     self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
@@ -1562,7 +1566,7 @@ public extension DanaKitPumpManager {
 
     internal func notifyScanDeviceDidChange(_ device: DanaPumpScan) {
         DispatchQueue.main.async {
-            self.scanDeviceObservers.forEach { observer in
+            for observer in self.scanDeviceObservers {
                 observer.deviceScanDidUpdate(device)
             }
         }
@@ -1674,7 +1678,7 @@ public extension DanaKitPumpManager {
                 delegate.pumpManager(
                     self,
                     didReadReservoirValue: self.state.reservoirLevel,
-                    at: self.state.lastStatusDate,
+                    at: self.state.lastStatusDate
                 ) { result in
                     switch result {
                     case let .failure(error):
@@ -1687,7 +1691,7 @@ public extension DanaKitPumpManager {
                     self,
                     hasNewPumpEvents: events,
                     lastReconciliation: self.state.lastStatusDate,
-                    replacePendingEvents: true,
+                    replacePendingEvents: true
                 ) { error in
                     if let error = error {
                         self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
@@ -1735,7 +1739,7 @@ public extension DanaKitPumpManager {
                 self,
                 hasNewPumpEvents: events,
                 lastReconciliation: self.state.lastStatusDate,
-                replacePendingEvents: true,
+                replacePendingEvents: true
             ) { error in
                 if let error = error {
                     self.handlePumpDelegateError(method: "hasNewPumpEvents", error)

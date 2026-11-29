@@ -13,6 +13,35 @@ public enum BolusState: Int {
     case canceling = 3
 }
 
+public struct BasalRate: RawRepresentable, Equatable {
+    public let max: Double
+    public let step: Double
+
+    public typealias RawValue = PumpManager.RawStateValue
+    public init?(rawValue: RawValue) {
+        guard let max = rawValue["max"] as? Double,
+              let step = rawValue["step"] as? Double
+        else {
+            return nil
+        }
+
+        self.max = max
+        self.step = step
+    }
+
+    public init(max: Double, step: Double) {
+        self.max = max
+        self.step = step
+    }
+
+    public var rawValue: RawValue {
+        var raw: RawValue = [:]
+        raw["max"] = max
+        raw["step"] = step
+        return raw
+    }
+}
+
 public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
     public typealias RawValue = PumpManager.RawStateValue
 
@@ -91,6 +120,10 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
             basalDeliveryOrdinal = .active
         }
 
+        if let basalRateOptionsRaw = rawValue["basalRateOptions"] as? BasalRate.RawValue {
+            basalRateOptions = BasalRate(rawValue: basalRateOptionsRaw)
+        }
+
         if let unfinalizedBasalRaw = rawValue["basalDose"] as? UnfinalizedDose.RawValue {
             basalDose = UnfinalizedDose(rawValue: unfinalizedBasalRaw) ??
                 UnfinalizedDose(
@@ -150,6 +183,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         cannulaDate = nil
         isUsingContinuousMode = false
         allowAutomaticTimeSync = true
+        basalRateOptions = nil
         isBolusSyncDisabled = false
         batteryAge = nil
         pumpTimeZone = nil
@@ -200,6 +234,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         value["autoLock"] = autoLock
         value["useSilentTones"] = useSilentTones
         value["batteryRemaining"] = batteryRemaining
+        value["basalRateOptions"] = basalRateOptions?.rawValue
         value["basalProfileNumber"] = basalProfileNumber
         value["cannulaDate2"] = cannulaDate // Migration to new value
         value["reservoirDate"] = reservoirDate
@@ -280,6 +315,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
 
     public var pumpTimeSyncedAt: Date?
 
+    public var basalRateOptions: BasalRate?
     public var basalProfileNumber: UInt8 = 0
 
     public var reservoirDate: Date?
@@ -328,7 +364,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
     public var allowAutomaticTimeSync: Bool = true
 
     func shouldShowTimeWarning() -> Bool {
-        guard let pumpTime = self.pumpTime, let syncedAt = pumpTimeSyncedAt else {
+        guard let pumpTime = pumpTime, let syncedAt = pumpTimeSyncedAt else {
             return false
         }
 
@@ -368,12 +404,16 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
 
         case 0x09:
             return "Dana-i (BLE5)"
+
         case 0x0A:
             return "Dana-i (BLE5, Korean)"
+
         case 0x0B:
             return "Dana-i2"
+
         case 0x0C:
             return "Dana-i2 (Korean)"
+
         default:
             return "Unknown Dana pump"
         }
@@ -387,19 +427,16 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
             return "danars"
         case 0x06:
             return "danars"
-
         case 0x07:
             return "danai"
         case 0x09:
             return "danai"
         case 0x0A:
             return "danai"
-
         case 0x0B:
             return "danai2"
         case 0x0C:
             return "danai2"
-
         default:
             return "danai"
         }
