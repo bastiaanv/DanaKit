@@ -316,8 +316,8 @@ import Testing
         )
     }
 
-    @Test func generateBolusStop() {
-        let packet = generatePacketBolusStop()
+    @Test func generateBolusStop() throws {
+        let packet = DanaBolusStop()
 
         #expect(packet.opCode == 68)
         #expect(try packet.generate() == Data())
@@ -507,7 +507,7 @@ import Testing
         #expect((packet.parse(data: data, usingUtc: true).data as? PacketGeneralGetUserOption)?.autoLock == true)
     }
 
-    @Test func generateHistoryAlarmFromDate() {
+    @Test func generateHistoryAlarmFromDate() throws {
         let options = PacketHistoryBase(from: Date(timeIntervalSince1970: 1_701_774_000), usingUtc: true)
         let packet = DanaHistoryAlarm(options: options)
 
