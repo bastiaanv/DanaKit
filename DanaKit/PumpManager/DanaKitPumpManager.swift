@@ -63,7 +63,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
         // can be reconciled against pump history on the next sync
         if let pending = state.bolusDose {
             if pending.expectedEndDate > Date.now {
-                doseReporter = DanaKitDoseProgressReporter(total: pending.value)
+                doseProgressState = DanaKitDoseProgressState(total: pending.value)
             }
             // Clear the persisted in-progress flag so continuous-mode syncing is not blocked; the
             // pending dose remains and is finalized against pump history on the next sync.
@@ -85,7 +85,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     private let scanDeviceObservers = WeakSynchronizedSet<StateObserver>()
 
     private var isPriming = false
-    var doseReporter: DanaKitDoseProgressReporter?
+    var doseProgressState: DanaKitDoseProgressState?
     private var lastReportedBolusStep: Int = 0
 
     public var isOnboarded: Bool {
@@ -133,6 +133,30 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     public func connect(_ peripheral: CBPeripheral, _ completion: @escaping (ConnectionResult) -> Void) {
         bluetooth.connect(peripheral, completion)
     }
+
+    #if targetEnvironment(simulator)
+    /// Simulator only: there is no CoreBluetooth here, so fabricate a connected, primed Dana-i and
+    /// report success after a short delay. This lets the setup flow finish and makes the pump
+    /// settings screens reachable without real hardware. Compiled out of device builds entirely.
+    public func connectSimulated(_ completion: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            self.state.deviceName = "DanaSim01"
+            self.state.bleIdentifier = "SIMULATOR"
+            self.state.hwModel = 0x09 // Dana-i (BLE5)
+            self.state.pumpProtocol = 0x0A
+            self.state.isConnected = true
+            self.state.reservoirLevel = 215
+            self.state.batteryRemaining = 85
+            self.state.batteryAge = Date.now
+            self.state.isPumpSuspended = false
+            self.state.bolusState = .noBolus
+            self.state.lastStatusDate = Date.now
+            self.state.pumpTime = Date.now
+            self.notifyStateDidChange()
+            completion()
+        }
+    }
+    #endif
 
     func finishV3Pairing(_ pairingKey: Data, _ randomPairingKey: Data) throws {
         try bluetooth.finishV3Pairing(pairingKey, randomPairingKey)
@@ -323,6 +347,14 @@ extension DanaKitPumpManager: PumpManager {
     }
 
     public func ensureCurrentPumpData(completion: ((Date?) -> Void)?) {
+        #if targetEnvironment(simulator)
+        // No pump to poll in the simulator; report fresh data so Trio's periodic status polls and
+        // the settings screen don't hang or error against the absent device.
+        state.lastStatusDate = Date.now
+        completion?(state.lastStatusDate)
+        return
+        #endif
+
         guard Date.now.timeIntervalSince(state.lastStatusDate) > .minutes(4) else {
             log
                 .warning(
@@ -341,8 +373,8 @@ extension DanaKitPumpManager: PumpManager {
         syncPump(completion)
     }
 
-    public func createBolusProgressReporter(reportingOn _: DispatchQueue) -> DoseProgressReporter? {
-        doseReporter
+    public func createBolusProgressReporter(reportingOn queue: DispatchQueue) -> DoseProgressReporter? {
+        doseProgressState?.reporting(on: queue)
     }
 
     public func estimatedDuration(toBolus units: Double) -> TimeInterval {
@@ -381,7 +413,7 @@ extension DanaKitPumpManager: PumpManager {
                 case .success:
                     guard self.state.basalDeliveryOrdinal != .suspended else {
                         self.state.bolusState = .noBolus
-                        self.doseReporter = nil
+                        self.doseProgressState = nil
                         self.state.bolusDose = nil
                         self.notifyStateDidChange()
                         self.disconnect()
@@ -402,7 +434,7 @@ extension DanaKitPumpManager: PumpManager {
 
                         guard result.success else {
                             self.state.bolusState = .noBolus
-                            self.doseReporter = nil
+                            self.doseProgressState = nil
                             self.state.bolusDose = nil
                             self.notifyStateDidChange()
                             self.disconnect()
@@ -424,7 +456,7 @@ extension DanaKitPumpManager: PumpManager {
                             decisionId: decisionId
                         )
 
-                        self.doseReporter = DanaKitDoseProgressReporter(total: units)
+                        self.doseProgressState = DanaKitDoseProgressState(total: units)
 
                         if !self.isPriming {
                             self.state.bolusDose = doseEntry
@@ -461,7 +493,7 @@ extension DanaKitPumpManager: PumpManager {
                         completion(nil)
                     } catch {
                         self.state.bolusState = .noBolus
-                        self.doseReporter = nil
+                        self.doseProgressState = nil
                         self.notifyStateDidChange()
                         self.disconnect()
 
@@ -471,7 +503,7 @@ extension DanaKitPumpManager: PumpManager {
                 default:
                     self.log.error("Connection error")
                     self.state.bolusState = .noBolus
-                    self.doseReporter = nil
+                    self.doseProgressState = nil
                     self.notifyStateDidChange()
 
                     completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))
@@ -560,7 +592,7 @@ extension DanaKitPumpManager: PumpManager {
             )
 
             let dose = doseEntry.toDoseEntry(endDate: bolusCancelledAt)
-            doseReporter = nil
+            doseProgressState = nil
             state.bolusDose = nil
 
             sendCancelEvent(dose)
@@ -1544,7 +1576,7 @@ public extension DanaKitPumpManager {
 
         logDeviceCommunication("Error during bolus - \(doseEntry.deliveredUnits)U of \(doseEntry.value)U", type: .error)
 
-        doseReporter = nil
+        doseProgressState = nil
         state.bolusDose = nil
         state.bolusState = .noBolus
         state.lastStatusDate = Date.now
@@ -1558,7 +1590,7 @@ public extension DanaKitPumpManager {
         }
 
         doseEntry.deliveredUnits = deliveredUnits
-        doseReporter?.notify(deliveredUnits: deliveredUnits)
+        doseProgressState?.notify(deliveredUnits: deliveredUnits)
         notifyStateDidChange()
 
         let currentStep = Int(deliveredUnits)
@@ -1620,7 +1652,7 @@ public extension DanaKitPumpManager {
             doseEntry.deliveredUnits = deliveredUnits
             let dose = doseEntry.toDoseEntry(endDate: bolusCompletedAt)
 
-            self.doseReporter = nil
+            self.doseProgressState = nil
             self.state.bolusDose = nil
 
             guard !self.isPriming else {
