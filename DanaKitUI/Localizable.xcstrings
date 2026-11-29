@@ -969,10 +969,160 @@
     },
     "%lf%@" : {
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lf%2$@"
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
           }
         }
       }
@@ -1459,10 +1609,160 @@
     },
     "%lld%@" : {
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld%2$@"
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld%@"
           }
         }
       }
@@ -3574,7 +3874,164 @@
       }
     },
     "Auto lock" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قفل تلقائي"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatické zamykání"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autolås"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisches Sperren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auto lock"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueo automático"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autolukitus"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verrouillage auto"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "נעילה אוטומטית"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatikus kilábatás"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocco automatico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オートロック"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동 잠금"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisk lås"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatische vergrendeling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatyczne blokowanie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trava automática"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocare automată"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоблокировка"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatický zámok"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samodejni zaklep"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisk låsning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik kilit"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоблокування"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tự khóa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动锁"
+          }
+        }
+      }
     },
     "Backlight on time" : {
       "comment" : "backlightOnTime",
@@ -7951,7 +8408,164 @@
       }
     },
     "Dana-i/i2" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دانا-آي/آي ٢"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "דניה-אי/אי2"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다나-아이/i2"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2"
+          }
+        }
+      }
     },
     "Dana-RS v3 found!" : {
       "comment" : "Dana-RS v3 found",
@@ -10058,7 +10672,164 @@
       }
     },
     "During the pairing process, your Dana-i/i2 will show a pairing prompt while your iPhone will show a prompt for a pairing code. On your pump, select OK, then type the 6-digit code shown on your pump into the prompt on your iPhone. After that, %1$@ is ready to communicate with your Dana-i/i2" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أثناء عملية الاقتران، ستظهر مطالبة بالاقتران على مضخة Dana-i/i2 الخاصة بك، بينما ستظهر مطالبة برمز الاقتران على جهاز iPhone الخاص بك. على المضخة، حدد موافق ثم اكتب الرمز المكون من 6 أرقام المعروض على المضخة في الحقل على جهاز iPhone. بعد ذلك، يكون %@ جاهزًا للتواصل مع مضخة Dana-i/i2 الخاصة بك"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Během procesu párování se na displeji zařízení Dana-i/i2 zobrazí výzva ke spárování, zatímco na displeji iPhonu se zobrazí výzva k zadání párovacího kódu. Na pumpě vyberte OK a zadejte šestimístný kód zobrazený na pumpě do výzvy na iPhonu. Poté je stránka %@ připravena komunikovat s vaším zařízením Dana-i/i2."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under parringsprocessen vil din Dana-i/i2 vise en parringsmeddelelse, mens din iPhone vil vise en meddelelse om en parringskode. Vælg OK på din pumpe, og skriv den 6-cifrede kode, der vises på din pumpe, i prompten på din iPhone. Derefter er %@ klar til at kommunikere med din Dana-i/i2."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während des Kopplungsvorgangs zeigt Ihre Dana-i/i2 eine Kopplungsaufforderung an, während Ihr iPhone eine Aufforderung zur Eingabe eines Kopplungscodes anzeigt. Wählen Sie auf Ihrer Pumpe OK aus und geben Sie den 6-stelligen Code auf dem Bildschirm Ihrer Pumpe in die Eingabeaufforderung auf Ihrem iPhone ein. Danach ist %@ bereit, mit Ihrer Dana-i/i2 zu kommunizieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "During the pairing process, your Dana-i/i2 will show a pairing prompt while your iPhone will show a prompt for a pairing code. On your pump, select OK, then type the 6-digit code shown on your pump into the prompt on your iPhone. After that, %@ is ready to communicate with your Dana-i/i2"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante el proceso de emparejamiento, tu Dana-i/i2 mostrará un aviso de emparejamiento mientras que tu iPhone mostrará un aviso para un código de emparejamiento. En tu bomba, selecciona OK y luego escribe el código de 6 dígitos mostrado en tu bomba en el aviso de tu iPhone. Después de eso, %@ estará listo para comunicarse con tu Dana-i/i2."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pariliitoksen muodostamisen aikana Dana-i/i2 näyttää pariliitoksen muodostamista koskevan kehotuksen, kun taas iPhone näyttää pariliitoskoodia koskevan kehotuksen. Valitse pumpulissasi OK ja kirjoita pumpussa näkyvä 6-numeroinen koodi iPhonen näytön kehotukseen. Tämän jälkeen %@ on valmis kommunikoimaan Dana-i/i2:n kanssa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendant le processus d'appairage, votre Dana-i/i2 affichera une invite d'appairage tandis que votre iPhone affichera une invite pour un code d'appairage. Sur votre pompe, sélectionnez OK, puis tapez le code à 6 chiffres affiché sur votre pompe dans l'invite sur votre iPhone. Après cela, %@ est prêt à communiquer avec votre Dana-i/i2."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "במהלך תהליך ההתאמה, ה- Dana-i/i2 שלך יציג הנחת זיווג ואילו האייפון שלך יציג הנחיה לקוד זיווג. במשאבה שלך, בחר אישור ואז הקלד את הקוד בן 6 הספרות המוצג במשאבה שלך בשדה ההנחיה באייפון שלך. לאחר מכן, %@ מוכן לתקשר עם ה- Dana-i/i2 שלך"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A párosítási folyamat során a Dana-i/i2 készülékén megjelenik egy párosítási felszólítás, míg az iPhone-on egy párosítási kódkérés jelenik meg. A szivattyún válassza az OK lehetőséget, majd írja be a szivattyún megjelölt 6 számjegyű kódot az iPhone képernyőjén megjelenő mezőbe. Ezt követően a %@ készen áll a kommunikációra a Dana-i/i2 készülékkel."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante il processo di accoppiamento, il Dana-i/i2 mostrerà una richiesta di accoppiamento, mentre l'iPhone mostrerà una richiesta di codice di accoppiamento. Sulla pompa, selezionare OK, quindi digitare il codice di 6 cifre visualizzato sulla pompa nella richiesta dell'iPhone. A questo punto, %@ è pronto a comunicare con il vostro Dana-i/i2."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペアリング中、Dana-i/i2にはペアリングのプロンプトが表示され、iPhoneにはペアリングコードのプロンプトが表示されます。ポンプでOKを選択し、ポンプに表示された6桁のコードをiPhoneのプロンプトに入力します。その後、%@はDana-i/i2と通信する準備が整います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "페어링 프로세스 중에 Dana-i/i2에는 페어링 메시지가 표시되고 iPhone에는 페어링 코드를 입력하라는 메시지가 표시됩니다. 펌프에서 확인을 선택한 후 펌프에 표시되는 6자리 코드를 iPhone의 프롬프트에 입력합니다. 그러면 %@가 Dana-i/i2와 통신할 준비가 완료됩니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under sammenkoblingsprosessen vil Dana-i/i2 vise en sammenkoblingsmelding, mens iPhone vil vise en melding om en sammenkoblingskode. Velg OK på pumpen, og skriv inn den 6-sifrede koden som vises på pumpen i feltet på iPhone. Etter dette er %@ klar til å kommunisere med Dana-i/i2"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tijdens het koppelingsproces toont je Dana-i/i2 een koppelingsverzoek, terwijl je iPhone om een koppelingscode vraagt. Selecteer OK op je pomp en voer de 6-cijferige code in die op je pomp wordt getoond in het veld op je iPhone. Daarna is %@ klaar om te communiceren met je Dana-i/i2."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podczas procesu parowania Dana-i/i2 wyświetli monit o sparowanie, a iPhone wyświetli monit o kod parowania. Na pompie wybierz OK, a następnie wpisz 6-cyfrowy kod wyświetlony na pompie w pole na iPhonie. Następnie %@ jest gotowe do komunikacji z Dana-i/i2."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante o processo de emparelhamento, a Dana-i/i2 mostrará uma solicitação de emparelhamento, enquanto o iPhone mostrará uma solicitação de código de emparelhamento. Em sua bomba, selecione OK e digite o código de 6 dígitos mostrado na sua bomba no prompt do seu iPhone. Depois disso, %@ estará pronto para se comunicar com sua Dana-i/i2"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "În timpul procesului de asociere, dispozitivul Dana-i/i2 va afișa o solicitare de asociere, în timp ce pe iPhone va fi afișată o solicitare pentru un cod de asociere. Pe pompă, selectați OK, apoi introduceți codul de 6 cifre afișat pe pompă în câmpul de pe iPhone. După aceea, %@ este gata să comunice cu dispozitivul Dana-i/i2."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Во время процесса сопряжения на экране Dana-i/i2 появится запрос на сопряжение, а на экране iPhone — запрос на код сопряжения. На помпе выберите OK, затем введите 6-значный код, отображаемый на экране помпы, в поле на экране iPhone. После этого %@ будет готов к обмену данными с Dana-i/i2"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Počas procesu párovania sa na zariadení Dana-i/i2 zobrazí výzva na spárovanie, zatiaľ čo na iPhone sa zobrazí výzva na zadanie párovacieho kódu. Na pumpe vyberte OK, potom zadajte 6-miestny kód zobrazený na pumpe do výzvy na iPhone. Potom je stránka %@ pripravená na komunikáciu s vašou pumpou Dana-i/i2"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Med postopkom združevanja se bo v napravi Dana-i/i2 prikazal poziv za združevanje, v telefonu iPhone pa poziv za kodo za združevanje. Na črpalki izberite OK in v iPhone vnesite šestmestno kodo, prikazano na črpalki. Po tem je naprava %@ pripravljena za komunikacijo z napravo Dana-i/i2"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under parkopplingsprocessen kommer din Dana-i/i2 att visa en parkopplingsfråga medan din iPhone visar en fråga om en parkopplingskod. Välj OK på din pump och skriv sedan in den 6-siffriga koden som visas på pumpen i fältet på din iPhone. Efter det är %@ redo att kommunicera med din Dana-i/i2"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleştirme işlemi sırasında Dana-i/i2 cihazınız bir eşleştirme istemi gösterirken iPhone'unuz bir eşleştirme kodu istemi gösterecektir. Pompanızda Tamam'ı seçin, ardından pompanızda görünen 6 haneli kodu iPhone'unuzdaki isteme girin. Bundan sonra, %@ Dana-i/i2 cihazınızla iletişim kurmaya hazırdır"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Під час процесу сполучення ваш Dana-i/i2 відображатиме запит на сполучення, а ваш iPhone – запит на код сполучення. На помпі виберіть OK, а потім введіть 6-значний код, відображений на помпі, у запит на вашому iPhone. Після цього %@ буде готовий до зв’язку з вашим Dana-i/i2."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trong quá trình ghép nối, Dana-i/i2 của bạn sẽ hiển thị lời nhắc ghép nối, trong khi iPhone của bạn sẽ hiển thị lời nhắc nhập mã ghép nối. Trên máy bơm, hãy chọn OK, sau đó nhập mã gồm 6 chữ số hiển thị trên máy bơm vào lời nhắc trên iPhone của bạn. Sau đó, %@ đã sẵn sàng giao tiếp với Dana-i/i2 của bạn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在配对过程中，您的 Dana-i/i2 将显示配对提示，而您的 iPhone 将显示配对代码提示。在泵上选择 \"OK（确定）\"，然后在 iPhone 上键入泵上显示的 6 位代码。之后，%@ 就可以与您的 Dana-i/i2 通信了。"
+          }
+        }
+      }
     },
     "During the pairing process, your DanaRS v1 will show a pairing prompt while you iPhone will show a prompt for a pairing code. On your pump, select OK and type the code on your iPhone. After that, Loop is ready to communicate with your DanaRS v1" : {
       "comment" : "Subtext for danars v1",
@@ -12977,7 +13748,164 @@
       }
     },
     "Failed to set auto lock. Please try again" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فشل في ضبط القفل التلقائي. يرجى المحاولة مرة أخرى"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nepodařilo se nastavit automatické uzamykání. Zkuste to prosím znovu"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunne ikke indstille automatisk lås. Prøv igen"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatische Sperre konnte nicht festgelegt werden. Bitte versuchen Sie es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to set auto lock. Please try again"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error al fijar el bloqueo automático. Inténtalo de nuevo."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autolukituksen asettaminen epäonnistui. Yritä uudelleen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de la configuration de la verrouillage automatique. Veuillez réessayer"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "לא הצלחנו להגדיר נעילת אוטומטית. נסה שוב"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nem sikerült beállítani az automatikus zárolást. Kérjük, próbálja meg újra."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile impostare il blocco automatico. Riprova"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動ロックを設定できませんでした。もう一度お試しください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동 잠금을 설정하지 못했습니다. 다시 시도해 주세요"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klarte ikke å sette opp låseskjerm. Prøv igjen"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatische vergrendeling kon niet worden ingesteld. Probeer het opnieuw"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się ustawić automatycznego blokowania. Spróbuj ponownie"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falha ao definir o bloqueio automático. Tente novamente"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixarea blocării automate a eșuat. Încercați din nou"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось установить автоблокировку. Повторите попытку"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nepodarilo sa nastaviť automatické zamknutie. Skúste to znova"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Samodejno zaklepanje ni bilo mogoče nastaviti. Poskusite znova"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Misslyckades med att ställa in automatiskt lås. Försök igen"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik kilitleme ayarlanamadı. Lütfen tekrar deneyin."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не вдалося встановити автоблокування. Спробуйте ще раз"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã không đặt được khóa tự động. Vui lòng thử lại"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置自动锁定失败。请重试"
+          }
+        }
+      }
     },
     "Failed to set reservoir amount. Re-sync pump data and try again please" : {
       "comment" : "Label for error first step refill",
@@ -20909,6 +21837,166 @@
         }
       }
     },
+    "Pump management actions are locked.\nLong press either button to unlock." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحْرِز أَدْوَاء إدارة القلم.\nافْتِّصَلْ أي زَرٍ لِتَكْسُرَ الحَرِّ.\n"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akce správce pumpy jsou zámekány.\nProlongujte jakýkoli tlačítko, abyste je odemknuly."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumppåbestemmelserne er låste.\nLangtryk en nogen knapp for at deaktivere dem."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpenverwaltungsfunktionen sind spernt.\nLang drücken Sie entweder den Button, um zu entsperren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pump management actions are locked.\nLong press either button to unlock."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las acciones de gestión del bomba están bloqueadas.\nLong press cualquiera de los botones para desbloquear."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumppiaktoimintia on lukemassa.\nPysy painossa jollei tahansa painiketta avamaan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les actions de gestion de l'insuline sont verrouillées.\nAppuyez longuement sur l'un quelconque des boutons pour déverrouiller."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "פעולה ניהול הנפילה נסגרת.\n לחץ את אחת הכפתורים לחישול."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pomp kezelő műveletek lezárva.\nMindkét gombot hosszú nyomásra, hogy megnyithatod a pompát."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le azioni di gestione del pompa sono state bloccate.\nTenere premuto un tasto per un secondo per sbloccarle."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポンプ管理アクションがロックされています。\nどちらのボタンも長押しして解除します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펌 관리 행동이 잠겨있습니다.\n어느 버튼도 긴급하게 누르면 잠금을 해제합니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ustyrkontrollen er låst.\nLang trykk enten knapp for å låse utstyrkontrollen opp."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pompenbeheeracties zijn gelocked.\nLang druk op een van de knoppen om te onlocksen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Działania zarządzania pompą są zablokowane.\nDługie dotknięcie dowolnego przycisku odblokuje."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As ações de gerenciamento da bomba estão bloqueadas.\nPressione e segure qualquer botão para desbloquear."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acțiunile de gestionare a pompii sunt blocații.\nApăsați îngust pe ambele butoane pentru a deschide."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управление помпой заблокировано.\nДолгое нажатие на любую кнопку разблокирует управление помпой."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Správania pumpy sú zablokované.\nStlačte enték alebo iného tlačidla, aby ste zrušili zablokáciu."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upravljanje pumpi je zaklenjeno.\nDolni tipko pritisni dolg čas, da bi je odklenilo."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumphanteringens åtgärder är låsta.\nLangsiktigt tryck på varje knapp för att låsa pumphanteringens åtgärder."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pump management actions are locked.\nHerhangi bir düğmeye uzun basın kısalaşmayı yok etmek için."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управління поміпом закличено. \nДержіть натиснути будь-яку кнопку, щоб відкрити."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tác vụ quản lý bơm được khóa.\nNhấn và giữ một nút để mở khóa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "泵管理操作已锁定。\n长按任一按钮以解锁。"
+          }
+        }
+      }
+    },
     "Pump name" : {
       "comment" : "Text for Dana pump name",
       "extractionState" : "manual",
@@ -25282,7 +26370,164 @@
       }
     },
     "Select the auto lock setting of your Dana-i2" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حدد إعداد القفل التلقائي لجهاز مضخة الإنسولين دانا i2"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyberte nastavení automatického zamknutí vašeho Dana-i2"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vælg auto lås indstillingen for din Dana-i2"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählen Sie die automatische Sperreinstellung Ihres Dana-i2"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select the auto lock setting of your Dana-i2"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona la configuración de bloqueo automático de tu Dana-i2"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valitse Dana-i2-pumppusi automaattilukitusasetus"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez le réglage de verrouillage automatique de votre Dana-i2"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "בחר בהגדרת נעילה אוטומטית של מזריקת ה-Dana-i2 שלך"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Válassza ki a Dana-i2 öntérfékelési beállítását"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona le impostazioni di blocco automatico del tuo Dana-i2"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i2 のオートロック設定を選択してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i2 자동 잠금 설정을 선택합니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Velg auto låsesettingen for Dana-i2"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecteer de automatische vergrendelingsoptie van uw Dana-i2"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz ustawienie automatycznego blokowania Twojej pompy Dana-i2"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione a configuração de bloqueio automático do seu Dana-i2"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selectați setarea de blocare automată a Dana-i2"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите настройку автоблокировки вашего инсулинового помпа Dana-i2"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyberte nastavenie automatického zamknutia vášho Dana-i2"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izberite nastavitev samodejnega zaklepanja za vašo črpalko Dana-i2"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Välj inställningen för automatisk låsning för din Dana-i2"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i2'nizin otomatik kilit ayarını seçin"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Виберіть налаштування автоматичного блокування для вашого Dana-i2"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn cài đặt tự khóa của Dana-i2"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择您的 Dana-i2 自动锁定设置"
+          }
+        }
+      }
     },
     "Select the bolus delivery speed" : {
       "comment" : "Dana delivery speed body",
@@ -26901,7 +28146,164 @@
       }
     },
     "Setting up Dana-i/i2" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعداد دانا-i/i2"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavení Dana-i/i2"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opsætning af Dana-i/i2"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichtung von Dana-i/i2"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setting up Dana-i/i2"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuración de Dana-i/i2"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2:n käyttöönotto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise en place de Dana-i/i2"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "הגדרת דניה-i/i2"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Dana-i/i2 beállítása"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impostazione di Dana-i/i2"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2のセットアップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2 설정"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sette opp Dana-i/i2"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2 instellen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfiguracja Dana-i/i2"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurando a Dana-i/i2"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurarea Dana-i/i2"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Настройка Dana-i/i2"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavenie Dana-i/i2"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nastavitev sistema Dana-i/i2"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uppsättning av Dana-i/i2"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i/i2'nin Kurulumu"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Налаштування Dana-i/i2"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thiết lập Dana-i/i2"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置 Dana-i/i2"
+          }
+        }
+      }
     },
     "Setting up DanaRS v3" : {
       "comment" : "Title for danars v3 explaination",
@@ -30460,7 +31862,164 @@
       }
     },
     "The Dana-i (first released in 2020) and its successor the Dana-i2 by manufacturer Sooil are the latest in the series" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مضخة الأنسولين Dana-i (أُطلقت لأول مرة في عام 2020) وخلفتها Dana-i2 من الشركة المصنعة Sooil هما الأحدث في السلسلة"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inzulínová pumpa Dana-i (poprvé uvedena na trh v roce 2020) a její nástupce Dana-i2 od výrobce Sooil jsou nejnovějšími modely v řadě."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i (først lanceret i 2020) og dens efterfølger Dana-i2 af producenten Sooil er de seneste i rækken."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Dana-i (erstmalig 2020 veröffentlicht) und ihr Nachfolger, die Dana-i2 vom Hersteller Sooil, sind die neuesten in der Serie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Dana-i (first released in 2020) and its successor the Dana-i2 by manufacturer Sooil are the latest in the series"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba de insulina Dana-i (lanzada por primera vez en 2020) y su sucesora la Dana-i2 del fabricante Sooil son las últimas de la serie"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valmistaja Sooilin Dana-i (ensimmäisen kerran julkaistu vuonna 2020) ja sen seuraaja Dana-i2 ovat sarjan uusin tuote."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La Dana-i (lancée pour la première fois en 2020) et son successeur, la Dana-i2, du fabricant Sooil sont les derniers de la série"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "משאבת האינסולין Dana-i (שוחררה לראשונה בשנת 2020) ורבת המחוות שלה Dana-i2 מיוצרת על ידי Sooil והן האחרונות בסדרה"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Dana-i (első megjelenés: 2020) és utódja, a Sooil gyártó Dana-i2, a sorozat legújabbjai."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il Dana-i (lanciato per la prima volta nel 2020) e il suo successore, il Dana-i2 del produttore Sooil, sono gli ultimi della serie"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メーカーSooilの Dana-i（2020年最初発売）とその後継機 Dana-i2 はシリーズの最新モデルです"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제조업체 수일에 의해 출시된 다나-아이(2020년 최초 출시)와 그 후속작 다나-아이2는 최신 시리즈입니다."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i (først lansert i 2020) og etterfølgeren Dana-i2 av produsenten Sooil er de nyeste i serien"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De Dana-i (voor het eerst uitgebracht in 2020) en zijn opvolger de Dana-i2 van fabrikant Sooil zijn de nieuwste in de serie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pompa insulinowa Dana-i (po raz pierwszy wydana w 2020 r.) oraz jej następca Dana-i2 od producenta Sooil to najnowsze modele z serii"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bomba Dana-i (lançada pela primeira vez em 2020) e sua sucessora, a Dana-i2, do fabricante Sooil são as mais recentes da série"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pompa de insulină Dana-i (lansată pentru prima dată în 2020) și succesorul său, Dana-i2, de la producătorul Sooil, sunt cele mai recente din serie"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Инсулиновые помпы Dana-i (выпущена впервые в 2020 году) и её преемница Dana-i2 от производителя Sooil являются последними в серии"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inzulínová pumpa Dana-i (uvedená na trh v roku 2020) a jej nástupca Dana-i2 od výrobcu Sooil sú najnovšie v sérii"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inzulinsko črpalko Dana-i (prvič izdano leta 2020) in njen naslednik Dana-i2 od proizvajalca Sooil sta najnovejša v seriji"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulinpumpen Dana-i (släpptes 2020) och dess efterträdare Dana-i2 av tillverkaren Sooil är de senaste i serien"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üretici Sooil tarafından üretilen Dana-i (ilk kez 2020'de piyasaya sürüldü) ve halefi Dana-i2 serinin en yenileridir"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Інсулінові помпи Dana-i (вперше випущена в 2020 році) та її наступниця Dana-i2 від виробника Sooil є останніми в серії"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy bơm insulin Dana-i (ra mắt lần đầu năm 2020) và thế hệ kế nhiệm Dana-i2 do nhà sản xuất Sooil sản xuất là những sản phẩm mới nhất trong dòng sản phẩm này"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dana-i（2020 年首次发布）及其继任者 Dana-i2，由制造商 Sooil 生产，是该系列的最新产品"
+          }
+        }
+      }
     },
     "The Dana-I insulin pump was first release in 2020 by manufacturer Sooil and is the latest in the series" : {
       "comment" : "dana-i description",
@@ -31597,7 +33156,164 @@
       }
     },
     "The pump does not lock its buttons" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يقفل الضخ الأزرار"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpa nezamkne své tlačítka"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpen låser ikke sine knapper"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Pumpe sperrt ihre Tasten nicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump does not lock its buttons"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba no bloquea sus botones"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumppu ei lukitse napeitaan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pompe ne verrouille pas ses boutons"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשאבה אינה נעלת את כפתוריה"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A szivattyú nem zárolja a gombjait"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pompa non blocca i pulsanti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポンプはボタンをロックしません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펌프의 버튼이 잠금되지 않습니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpen låser ikke knappene"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pump vergrendelt de knoppen niet"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pompa nie blokuje swoich przycisków"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bomba não trava os botões"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pompa nu blochează butoanele sale"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Помпа не блокирует свои кнопки"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpa nezamyká svoje tlačidlá"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Črpalka ne zaklene svojih tipk"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpen låser inte sina knappar"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pompası düğmelerini kilitlemez"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Панель кнопок насоса не блокується"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy bơm không khóa các nút của nó"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胰岛素泵不会锁定其按钮"
+          }
+        }
+      }
     },
     "The pump has detected an issue with its chaft. Please remove the reservoir, check everything and try again" : {
       "comment" : "Alert body for checkShaft",
@@ -31762,7 +33478,164 @@
       }
     },
     "The pump locks its buttons automatically" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقفل المضخة أزرارها تلقائيًا"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpa automaticky zamkne své tlačítka"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpen låser knapperne automatisk"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Pumpe sperrt ihre Tasten automatisch."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump locks its buttons automatically"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bomba bloquea automáticamente sus botones"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumppu lukitsee napit automaattisesti"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pompe verrouille automatiquement ses boutons"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "המשאבה נעלת את הכפתורים שלה אוטומטית"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A szivattyú automatikusan zárolja a gombjait"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pompa blocca automaticamente i pulsanti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポンプは自動的にボタンをロックします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "펌프가 자동으로 버튼을 잠그도록 설정됩니다"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpen låser knappene automatisk"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pomp blokkeert zijn knoppen automatisch"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pompa automatycznie blokuje przyciski"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bomba trava seus botões automaticamente"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pompa blochează automat butoanele"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Насос автоматически блокирует свои кнопки"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ceruzka automaticky zamyká jej tlačidlá"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Črpalka samodejno zaklene tipke"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pumpen låser sina knappar automatiskt"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pompa butonlarını otomatik olarak kilitle"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Насос автоматично блокує свої кнопки"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Máy bơm tự động khóa các nút của nó"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "泵会自动锁定其按钮"
+          }
+        }
+      }
     },
     "The pump reminds you when the amount of insulin in the pump reaches this level" : {
       "comment" : "Description for low reservoir reminder",

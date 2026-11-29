@@ -3,10 +3,10 @@ struct PacketBolusStart {
         case normal = 0
         case algorithm = 1
     }
-    
+
     var amount: Double
     var speed: BolusSpeed
-    
+
     // Dana-i2 only
     var commandType: BolusCommandType?
 }

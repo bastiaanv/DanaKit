@@ -466,7 +466,7 @@ extension PeripheralManager {
             encryptionModeSet = true
 
             let hwModel = data[5]
-            
+
             pumpManager.state.hwModel = hwModel
             pumpManager.state.pumpProtocol = data[7]
 
@@ -584,7 +584,7 @@ extension PeripheralManager {
     private func isBusy(_ data: Data) -> Bool {
         data[2] == busyCharCodes[0] && data[3] == busyCharCodes[1] && data[4] == busyCharCodes[2] && data[5] == busyCharCodes[3]
     }
-    
+
     /**
      * Error flags of the Dana-i2 PUMP reply. Older pumps send none (flags is nil).
      * More than one flag can be set, then the first one in this list is used
@@ -616,7 +616,7 @@ extension PeripheralManager {
     private func isDanaI(_ model: UInt8) -> Bool {
         model == 0x09 || model == 0x0A
     }
-    
+
     private func isDanaI2(_ model: UInt8) -> Bool {
         model == 0x0B || model == 0x0C
     }

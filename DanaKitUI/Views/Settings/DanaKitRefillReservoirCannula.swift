@@ -43,7 +43,12 @@ struct DanaKitRefillReservoirAndCannulaView: View {
                     if self.isEditingReservoirAmount {
                         Picker(selection: $viewModel.reservoirAmount) {
                             ForEach(Array(0 ... 60).map({ $0 * 5 }), id: \.self) { value in
-                                Text("\(value)\(self.unitText)")
+                                Text(String(
+                                    format:
+                                    String(localized: "%lld%@", comment: "reservoir amount"),
+                                    value,
+                                    self.unitText
+                                ))
                             }
                         } label: {
                             EmptyView()
@@ -90,7 +95,12 @@ struct DanaKitRefillReservoirAndCannulaView: View {
                     if self.isEditingTubeRefillAmount {
                         Picker(selection: $viewModel.tubeAmount) {
                             ForEach(Array(0 ... 150).map({ Double($0) / 10 }), id: \.self) { value in
-                                Text("\(value)\(self.unitText)")
+                                Text(String(
+                                    format:
+                                    String(localized: "%lld%@", comment: "reservoir amount"),
+                                    value,
+                                    self.unitText
+                                ))
                             }
                         } label: {
                             EmptyView()
@@ -146,7 +156,12 @@ struct DanaKitRefillReservoirAndCannulaView: View {
                     if self.isEditingPrimeRefillAmount {
                         Picker(selection: $viewModel.primeAmount) {
                             ForEach(Array(0 ... 20).map({ Double($0) / 10 }), id: \.self) { value in
-                                Text("\(value)\(self.unitText)")
+                                Text(String(
+                                    format:
+                                    String(localized: "%lld%@", comment: "reservoir amount"),
+                                    value,
+                                    self.unitText
+                                ))
                             }
                         } label: {
                             EmptyView()
