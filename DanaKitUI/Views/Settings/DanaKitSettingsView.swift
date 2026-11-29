@@ -10,6 +10,7 @@ struct DanaKitSettingsView: View {
 
     @ObservedObject var viewModel: DanaKitSettingsViewModel
     @State private var isSharePresented: Bool = false
+    @State private var isManualTempBasalOptionsPresented: Bool = false
 
     var supportedInsulinTypes: [InsulinType]
     var imageName: String
@@ -52,10 +53,10 @@ struct DanaKitSettingsView: View {
     var blindReservoirCannulaRefill: ActionSheet {
         ActionSheet(title: Text("Type of refill", comment: "Title for refill action"), buttons: [
             .default(Text("Cannula only", comment: "Button text to cannula only")) {
-                viewModel.navigateToRefillView(true)
+                viewModel.toRefill(true)
             },
             .default(Text("Reservoir and cannula", comment: "Button text to Reservoir and cannula")) {
-                viewModel.navigateToRefillView(false)
+                viewModel.toRefill(false)
             },
             .cancel(Text("Cancel", comment: "Button text to cancel"))
         ])
@@ -200,34 +201,60 @@ struct DanaKitSettingsView: View {
             }
 
             Section {
-                Button(action: {
-                    viewModel.suspendResumeButtonPressed()
-                }) {
-                    HStack {
-                        Text($viewModel.basalButtonText.wrappedValue)
-                        Spacer()
-                        if viewModel.isUpdatingPumpState {
-                            ActivityIndicator(isAnimating: .constant(true), style: .medium)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    pumpManagementActionCard(
+                        title: viewModel.isSuspended
+                            ? String(localized: "Resume Delivery", comment: "Dana settings resume delivery")
+                            : String(localized: "Suspend Delivery", comment: "Dana settings suspend delivery"),
+                        systemImage: viewModel.isSuspended ? "play.circle.fill" : "pause.circle.fill",
+                        iconColor: viewModel.isSuspended ? Color.accentColor : guidanceColors.warning
+                    ) {
+                        viewModel.suspendResumeButtonPressed()
+                    }
+
+                    if viewModel.isTempBasal {
+                        pumpManagementActionCard(
+                            title: String(localized: "Stop Temp Basal", comment: "Dana settings stop temp basal"),
+                            systemImage: "xmark.circle.fill",
+                            iconColor: Color.accentColor
+                        ) {
+                            viewModel.stopTempBasal()
+                        }
+                    } else {
+                        pumpManagementActionCard(
+                            title: String(localized: "Set manual temp basal", comment: "Dana settings set manual temp basal"),
+                            systemImage: "plus.circle.fill",
+                            iconColor: Color.accentColor,
+                            disabled: viewModel.isSuspended
+                        ) {
+                            isManualTempBasalOptionsPresented = true
+                        }
+                        .sheet(isPresented: $isManualTempBasalOptionsPresented) {
+                            ManualTempBasalEntryView(
+                                currentScheduledBasal: viewModel.getScheduledBasal(),
+                                enactBasal: { rate, duration, completion in
+                                    viewModel.enactManualTempBasal(rate, for: duration) { error in
+                                        completion(error)
+                                        if error == nil {
+                                            isManualTempBasalOptionsPresented = false
+                                        }
+                                    }
+                                },
+                                didCancel: {
+                                    isManualTempBasalOptionsPresented = false
+                                }
+                            )
                         }
                     }
                 }
-                .disabled(viewModel.isUpdatingPumpState || viewModel.isSyncing)
+                .padding(.vertical, 4)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            } header: {
+                Text("Manage", comment: "The title of the manage section in DanaKit settings")
+            }
 
-                if viewModel.isTempBasal {
-                    Button(action: {
-                        viewModel.stopTempBasal()
-                    }) {
-                        HStack {
-                            Text("Stop temp basal", comment: "Dana settings stop temp basal")
-                            Spacer()
-                            if viewModel.isUpdatingPumpState {
-                                ActivityIndicator(isAnimating: .constant(true), style: .medium)
-                            }
-                        }
-                    }
-                    .disabled(viewModel.isUpdatingPumpState || viewModel.isSyncing)
-                }
-
+            Section {
                 Button(action: {
                     viewModel.syncData()
                 }) {
@@ -330,72 +357,65 @@ struct DanaKitSettingsView: View {
                         viewModel.updateBatteryAge()
                     })
                 }
+            } header: {
+                Text("Sync", comment: "The title of the sync section in DanaKit settings")
             }
 
-            Section(header: SectionHeader(label: String(
-                localized:
-                "Configuration",
-                comment: "The title of the configuration section in DanaKit settings"
-            )))
-                {
-                    NavigationLink(destination: InsulinTypeView(
-                        initialValue: viewModel.insulinType,
-                        supportedInsulinTypes: supportedInsulinTypes,
-                        didConfirm: viewModel.didChangeInsulinType
-                    )) {
-                        HStack {
-                            Text("Insulin Type", comment: "Text for confidence reminders navigation link")
-                                .foregroundColor(Color.primary)
-                            Spacer()
-                            Text(viewModel.insulinType.brandName)
-                                .foregroundColor(.secondary)
-                        }
+            Section {
+                Button(action: { viewModel.toInsulinType() }) {
+                    HStack(spacing: 5) {
+                        Text("Insulin Type", comment: "Text for confidence reminders navigation link")
+                        Spacer()
+                        Text(viewModel.insulinType.brandName)
+                            .foregroundColor(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: UIFont.systemFontSize, weight: .bold))
+                            .foregroundStyle(.secondary)
                     }
-                    NavigationLink(destination: DanaKitSettingsPumpSpeed(
-                        value: Int(viewModel.bolusSpeed.rawValue),
-                        didChange: viewModel.didBolusSpeedChanged
-                    )) {
-                        HStack {
-                            Text("Delivery speed", comment: "Title for delivery speed")
-                                .foregroundColor(Color.primary)
-                            Spacer()
-                            Text(viewModel.bolusSpeed.format())
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                    NavigationLink(destination: viewModel.userOptionsView) {
-                        Text("User options", comment: "Title for user options")
-                            .foregroundColor(Color.primary)
-                    }
-                    Button(action: {
-                        viewModel.showingBlindReservoirCannulaRefill = true
-                    }) {
-                        HStack {
-                            Text("Reservoir/cannula refill", comment: "Title for reservoir/cannula refill")
-                            Spacer()
-                            NavigationLink(
-                                destination: viewModel.refillView,
-                                isActive: $viewModel.showingReservoirCannulaRefillView
-                            ) {
-                                EmptyView() }
-                                .hidden()
-                                .frame(width: 0, height: 0)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: UIFont.systemFontSize, weight: .medium))
-                                .opacity(0.35)
-                        }
-                        .foregroundColor(Color.primary)
-                    }
-                    .actionSheet(isPresented: $viewModel.showingBlindReservoirCannulaRefill) {
-                        blindReservoirCannulaRefill
-                    }
+                    .foregroundColor(Color.primary)
                 }
+                Button(action: { viewModel.toBolusSpeed() }) {
+                    HStack(spacing: 5) {
+                        Text("Delivery speed", comment: "Title for delivery speed")
+                        Spacer()
+                        Text(viewModel.bolusSpeed.format())
+                            .foregroundColor(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: UIFont.systemFontSize, weight: .bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .foregroundColor(Color.primary)
+                }
+                Button(action: { viewModel.toUserOptions() }) {
+                    HStack {
+                        Text("User options", comment: "Title for user options")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: UIFont.systemFontSize, weight: .bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .foregroundColor(Color.primary)
+                }
+                Button(action: {
+                    viewModel.showingBlindReservoirCannulaRefill = true
+                }) {
+                    HStack {
+                        Text("Reservoir/cannula refill", comment: "Title for reservoir/cannula refill")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: UIFont.systemFontSize, weight: .bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .foregroundColor(Color.primary)
+                }
+                .actionSheet(isPresented: $viewModel.showingBlindReservoirCannulaRefill) {
+                    blindReservoirCannulaRefill
+                }
+            } header: {
+                Text("Configuration", comment: "The title of the configuration section in DanaKit settings")
+            }
 
-            Section(header: SectionHeader(label: String(
-                localized:
-                "Pump information",
-                comment: "The title of the pump information section in DanaKit settings"
-            ))) {
+            Section {
                 HStack {
                     Text("Pump name", comment: "Text for Dana pump name")
                         .foregroundColor(Color.primary)
@@ -449,13 +469,11 @@ struct DanaKitSettingsView: View {
                 .actionSheet(isPresented: $viewModel.showingBolusSyncingDisabled) {
                     disableBolusSync
                 }
+            } header: {
+                Text("Pump information", comment: "The title of the pump information section in DanaKit settings")
             }
 
-            Section(header: SectionHeader(label: String(
-                localized:
-                "Pump time",
-                comment: "The title of the pump time section in DanaKit settings"
-            ))) {
+            Section {
                 HStack {
                     Text("Pump time", comment: "Text for pump time")
                         .foregroundColor(Color.primary)
@@ -493,6 +511,8 @@ struct DanaKitSettingsView: View {
                 .actionSheet(isPresented: $viewModel.showingTimeSyncConfirmation) {
                     syncPumpTime
                 }
+            } header: {
+                Text("Pump time", comment: "The title of the pump time section in DanaKit settings")
             }
 
             Section {
@@ -514,7 +534,6 @@ struct DanaKitSettingsView: View {
         }
         .listStyle(InsetGroupedListStyle())
         .navigationBarItems(trailing: doneButton)
-        .navigationBarTitle(viewModel.pumpModel)
     }
 
     private var doneButton: some View {
@@ -533,7 +552,7 @@ struct DanaKitSettingsView: View {
                         .frame(width: 19, height: 26)
 
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(viewModel.reservoirText(for: reservoirLevel))
+                        Text(String(format: "%.1f", reservoirLevel))
                             .font(.system(size: 28))
                             .fontWeight(.heavy)
                             .fixedSize()
@@ -565,14 +584,20 @@ struct DanaKitSettingsView: View {
                     .fixedSize()
                 }
             } else if let basalRate = $viewModel.basalRate.wrappedValue {
-                HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .lastTextBaseline, spacing: 3) {
-                        Text(viewModel.basalRateFormatter.string(from: basalRate) ?? "")
+                        Text(String(format: "%.2f", basalRate))
                             .font(.system(size: 28))
                             .fontWeight(.heavy)
                             .fixedSize()
                         Text("U/hr", comment: "Units for showing temp basal rate")
                             .foregroundColor(.secondary)
+                    }
+
+                    if let tempRemaining = viewModel.tempBasalRemaining {
+                        Text(tempRemaining)
+                            .foregroundColor(.secondary)
+                            .font(.footnote)
                     }
                 }
             } else {
@@ -616,6 +641,8 @@ struct DanaKitSettingsView: View {
     var deliverySectionTitle: Text {
         if viewModel.isSuspended {
             return Text("Insulin Delivery", comment: "Title of insulin delivery section")
+        } else if viewModel.isTempBasalManual {
+            return Text("Manual Temp Basal", comment: "Pump event title for manual temp basal")
         } else if viewModel.isTempBasal {
             return Text("Temp Basal", comment: "Pump Event title for UnfinalizedDose with doseType of .tempBasal")
         } else {
@@ -634,12 +661,41 @@ struct DanaKitSettingsView: View {
 
         return guidanceColors.critical
     }
-}
 
-#Preview {
-    DanaKitSettingsView(
-        viewModel: DanaKitSettingsViewModel(nil, nil),
-        supportedInsulinTypes: InsulinType.allCases,
-        imageName: "danai"
-    )
+    @ViewBuilder private func pumpManagementActionCard(
+        title: String,
+        systemImage: String,
+        iconColor: Color,
+        disabled: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        let visuallyDisabled = disabled || viewModel.isUpdatingPumpState || viewModel.isSyncing
+
+        VStack(spacing: 8) {
+            if viewModel.isUpdatingPumpState {
+                ActivityIndicator(isAnimating: .constant(true), style: .medium)
+                    .frame(height: 28)
+            } else {
+                Image(systemName: systemImage)
+                    .font(.system(size: 28))
+                    .foregroundColor(iconColor)
+            }
+
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.footnote.weight(.medium))
+                    .foregroundColor(.primary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color(UIColor.secondarySystemGroupedBackground))
+        )
+        .opacity(visuallyDisabled ? 0.4 : 1.0)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: action)
+    }
 }

@@ -31,12 +31,9 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         ignorePassword = rawValue["ignorePassword"] as? Bool ?? false
         devicePassword = rawValue["devicePassword"] as? UInt16 ?? 0
         isOnBoarded = rawValue["isOnBoarded"] as? Bool ?? false
-        basalDeliveryDate = rawValue["basalDeliveryDate"] as? Date ?? Date.now
         pumpTime = rawValue["pumpTime"] as? Date
         pumpTimeSyncedAt = rawValue["pumpTimeSyncedAt"] as? Date
         basalSchedule = rawValue["basalSchedule"] as? [Double] ?? []
-        tempBasalUnits = rawValue["tempBasalUnits"] as? Double
-        tempBasalDuration = rawValue["tempBasalDuration"] as? Double
         ble5Keys = rawValue["ble5Keys"] as? Data ?? Data([0, 0, 0, 0, 0, 0])
         pairingKey = rawValue["pairingKey"] as? Data ?? Data([0, 0, 0, 0, 0, 0])
         randomPairingKey = rawValue["randomPairingKey"] as? Data ?? Data([0, 0, 0])
@@ -52,6 +49,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         cannulaVolume = rawValue["cannulaVolume"] as? UInt16 ?? 0
         refillAmount = rawValue["refillAmount"] as? UInt16 ?? 0
         targetBg = rawValue["targetBg"] as? UInt16
+        autoLock = rawValue["autoLock"] as? Bool
         useSilentTones = rawValue["useSilentTones"] as? Bool ?? true
         batteryRemaining = rawValue["batteryRemaining"] as? Double ?? 0
         basalProfileNumber = rawValue["basalProfileNumber"] as? UInt8 ?? 0
@@ -92,6 +90,25 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         } else {
             basalDeliveryOrdinal = .active
         }
+
+        if let unfinalizedBasalRaw = rawValue["basalDose"] as? UnfinalizedDose.RawValue {
+            basalDose = UnfinalizedDose(rawValue: unfinalizedBasalRaw) ??
+                UnfinalizedDose(
+                    basalRate: Self.getScheduledBasalRate(basalSchedule: basalSchedule, date: Date.now),
+                    insulinType: insulinType
+                )
+        } else {
+            basalDose = UnfinalizedDose(
+                basalRate: Self.getScheduledBasalRate(basalSchedule: basalSchedule, date: Date.now),
+                insulinType: insulinType
+            )
+        }
+
+        if let unfinalizedRaw = rawValue["bolusDose"] as? UnfinalizedDose.RawValue {
+            bolusDose = UnfinalizedDose(rawValue: unfinalizedRaw)
+        } else {
+            bolusDose = nil
+        }
     }
 
     public init(basalSchedule: [Double]? = nil) {
@@ -107,7 +124,6 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         devicePassword = 0
         bolusSpeed = .speed12
         isOnBoarded = false
-        basalDeliveryDate = Date.now
         bolusState = .noBolus
         self.basalSchedule = basalSchedule ?? []
         ble5Keys = Data([0, 0, 0, 0, 0, 0])
@@ -128,6 +144,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         basalProfileNumber = 0
         refillAmount = 0
         targetBg = nil
+        autoLock = nil
         useSilentTones = false
         batteryRemaining = 0
         cannulaDate = nil
@@ -136,6 +153,10 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         isBolusSyncDisabled = false
         batteryAge = nil
         pumpTimeZone = nil
+        basalDose = UnfinalizedDose(
+            basalRate: Self.getScheduledBasalRate(basalSchedule: basalSchedule ?? [], date: Date.now),
+            insulinType: insulinType
+        )
     }
 
     public var rawValue: RawValue {
@@ -155,14 +176,12 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         value["insulinType"] = insulinType?.rawValue
         value["bolusSpeed"] = bolusSpeed.rawValue
         value["isOnBoarded"] = isOnBoarded
-        value["basalDeliveryDate"] = basalDeliveryDate
         value["basalDeliveryOrdinal"] = basalDeliveryOrdinal.rawValue
         value["bolusState"] = bolusState.rawValue
         value["pumpTime"] = pumpTime
         value["pumpTimeSyncedAt"] = pumpTimeSyncedAt
         value["basalSchedule"] = basalSchedule
-        value["tempBasalUnits"] = tempBasalUnits
-        value["tempBasalDuration"] = tempBasalDuration
+        value["basalDose"] = basalDose.rawValue
         value["ble5Keys"] = ble5Keys
         value["pairingKey"] = pairingKey
         value["randomPairingKey"] = randomPairingKey
@@ -178,6 +197,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         value["cannulaVolume"] = cannulaVolume
         value["refillAmount"] = refillAmount
         value["targetBg"] = targetBg
+        value["autoLock"] = autoLock
         value["useSilentTones"] = useSilentTones
         value["batteryRemaining"] = batteryRemaining
         value["basalProfileNumber"] = basalProfileNumber
@@ -188,6 +208,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         value["isBolusSyncDisabled"] = isBolusSyncDisabled
         value["batteryAge"] = batteryAge
         value["pumpTimeZone"] = pumpTimeZone?.secondsFromGMT()
+        value["bolusDose"] = bolusDose?.rawValue
 
         return value
     }
@@ -216,6 +237,10 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         hwModel >= 7
     }
 
+    public var isDanaI2: Bool {
+        hwModel == 0x0B || hwModel == 0x0C
+    }
+    
     /// Pump protocol
     public var pumpProtocol: UInt8 = 0x00
     public var encryptionMode: UInt8 = 0x00 // 0x00 = DEFAULT, 0x01 = RS, 0x02 = BLE5
@@ -224,10 +249,6 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
 
     public var batteryAge: Date?
     public var batteryRemaining: Double = 0
-
-    public var isPumpSuspended: Bool = false
-
-    public var isTempBasalInProgress: Bool = false
 
     public var bolusState: BolusState = .noBolus
 
@@ -240,6 +261,8 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
     public var devicePassword: UInt16 = 0
 
     public var basalSchedule: [Double]
+
+    public var bolusDose: UnfinalizedDose?
 
     public var ble5Keys = Data([0, 0, 0, 0, 0, 0])
 
@@ -275,30 +298,20 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
     public var cannulaVolume: UInt16
     public var refillAmount: UInt16
     public var targetBg: UInt16?
+    /// Only on Dana-i2. nil when the pump does not have this setting
+    public var autoLock: Bool?
 
-    public var basalDeliveryDate = Date.now
     public var basalDeliveryOrdinal: DanaKitBasal = .active
-    public var tempBasalUnits: Double?
-    public var tempBasalDuration: Double?
-    public var tempBasalEndsAt: Date {
-        basalDeliveryDate + (tempBasalDuration ?? 0)
-    }
+    public var basalDose: UnfinalizedDose
 
     public var basalDeliveryState: PumpManagerStatus.BasalDeliveryState {
         switch basalDeliveryOrdinal {
         case .active:
-            return .active(basalDeliveryDate)
+            return .active(basalDose.startDate)
         case .suspended:
-            return .suspended(basalDeliveryDate)
+            return .suspended(basalDose.startDate)
         case .tempBasal:
-            return .tempBasal(
-                DoseEntry.tempBasal(
-                    absoluteUnit: tempBasalUnits ?? 0,
-                    duration: tempBasalDuration ?? 0,
-                    insulinType: insulinType!,
-                    startDate: basalDeliveryDate
-                )
-            )
+            return .tempBasal(basalDose.toDoseEntry(endDate: nil))
         }
     }
 
@@ -357,6 +370,10 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
             return "Dana-i (BLE5)"
         case 0x0A:
             return "Dana-i (BLE5, Korean)"
+        case 0x0B:
+            return "Dana-i2"
+        case 0x0C:
+            return "Dana-i2 (Korean)"
         default:
             return "Unknown Dana pump"
         }
@@ -377,6 +394,11 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
             return "danai"
         case 0x0A:
             return "danai"
+
+        case 0x0B:
+            return "danai2"
+        case 0x0C:
+            return "danai2"
 
         default:
             return "danai"
@@ -416,6 +438,25 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         // Dana-i (BLE5)
         return 2
     }
+
+    public func getScheduledBasalRate(date: Date = Date.now) -> Double {
+        Self.getScheduledBasalRate(basalSchedule: basalSchedule, date: date)
+    }
+
+    private static let basalIntervals: [TimeInterval] = Array(0 ..< 24).map({ TimeInterval(60 * 60 * $0) })
+    private static func getScheduledBasalRate(basalSchedule: [Double], date _: Date) -> Double {
+        guard !basalSchedule.isEmpty else {
+            // Prevent crash if basalSchedule isnt set
+            return 0
+        }
+
+        let now = Date()
+        let startOfDay = Calendar.current.startOfDay(for: now)
+        let nowTimeInterval = now.timeIntervalSince(startOfDay)
+
+        let index = (basalIntervals.firstIndex(where: { $0 > nowTimeInterval }) ?? 24) - 1
+        return basalSchedule.indices.contains(index) ? basalSchedule[index] : 0
+    }
 }
 
 extension DanaKitPumpManagerState: CustomDebugStringConvertible {
@@ -430,7 +471,7 @@ extension DanaKitPumpManagerState: CustomDebugStringConvertible {
             "* pumpProtocol: \(pumpProtocol)",
             "* lastStatusDate: \(lastStatusDate)",
             "* pumpTime: \(pumpTime ?? Date.distantPast)",
-            "* insulinType: \(insulinType ?? .none)",
+            "* insulinType: \(String(describing: insulinType))",
             "* reservoirLevel: \(reservoirLevel)",
             "* bolusState: \(bolusState.rawValue)",
             "* basalDeliveryOrdinal: \(basalDeliveryOrdinal)",

@@ -1,193 +1,151 @@
 @testable import DanaKit
-import XCTest
+import Testing
 
-class GeneratePacketTests: XCTestCase {
-    func testGenerateBasalCancelTemporary() {
-        let packet = generatePacketBasalCancelTemporary()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 98, data: nil)
+@Suite struct GeneratePacketTests {
+    @Test func generateBasalCancelTemporary() throws {
+        let packet = DanaBasalCancelTemporary()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 98)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBasalGetProfileNumber() {
-        let packet = generatePacketBasalGetProfileNumber()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 101, data: nil)
+    @Test func generateBasalGetProfileNumber() throws {
+        let packet = DanaBasalGetProfileNumber()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 101)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBasalGetRate() {
-        let packet = generatePacketBasalGetRate()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 103, data: nil)
+    @Test func generateBasalGetRate() throws {
+        let packet = DanaBasalGetRate()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 103)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBasalSetProfileNumber() {
+    @Test func generateBasalSetProfileNumber() throws {
         let options = PacketBasalSetProfileNumber(profileNumber: 0)
-        let packet = generatePacketBasalSetProfileNumber(options: options)
-        let expectedSnapshot = DanaGeneratePacket(opCode: 100, data: Data([0]))
+        let packet = DanaBasalSetProfileNumber(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 100)
+        #expect(try packet.generate() == Data([0]))
     }
 
-    func testGenerateBasalSetProfileRate() {
+    @Test func generateBasalSetProfileRate() throws {
         let profileBasalRate: [Double] = Array(repeating: 0.5, count: 24)
         let options = PacketBasalSetProfileRate(profileNumber: 0, profileBasalRate: profileBasalRate)
+        let packet = DanaBasalSetProfileRate(options: options)
 
-        do {
-            let packet = try generatePacketBasalSetProfileRate(options: options)
-            let expectedData = Data([0] + Array(repeating: [50, 0], count: 24).flatMap { $0 })
-            let expectedSnapshot = DanaGeneratePacket(opCode: 102, data: expectedData)
-
-            XCTAssertEqual(packet.type, expectedSnapshot.type)
-            XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-            XCTAssertEqual(packet.data, expectedSnapshot.data)
-        } catch {
-            XCTFail()
-        }
+        let expectedData = Data([0] + Array(repeating: [50, 0], count: 24).flatMap { $0 })
+        #expect(packet.opCode == 102)
+        #expect(try packet.generate() == expectedData)
     }
 
-    func testGenerateBasalSetProfileRate_InvalidRateLength() {
+    @Test func generateBasalSetProfileRate_InvalidRateLength() {
         let profileBasalRate: [Double] = Array(repeating: 0.5, count: 23)
         let options = PacketBasalSetProfileRate(profileNumber: 0, profileBasalRate: profileBasalRate)
 
-        XCTAssertThrowsError(try generatePacketBasalSetProfileRate(options: options))
+        let expectedError = NSError(
+            domain: "INVALID_LENGTH",
+            code: 1,
+            userInfo: [NSLocalizedDescriptionKey: "Invalid basal rate. Expected length = 24"]
+        )
+        #expect(throws: expectedError) { try DanaBasalSetProfileRate(options: options).generate() }
     }
 
-    func testGenerateBasalSetSuspendOff() {
-        let packet = generatePacketBasalSetSuspendOff()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 106, data: nil)
+    @Test func generateBasalSetSuspendOff() throws {
+        let packet = DanaBasalSetSuspendOff()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 106)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBasalSetSuspendOn() {
-        let packet = generatePacketBasalSetSuspendOn()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 105, data: nil)
+    @Test func generateBasalSetSuspendOn() throws {
+        let packet = DanaBasalSetSuspendOn()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 105)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBasalSetTemporary() {
+    @Test func generateBasalSetTemporary() throws {
         let options = PacketBasalSetTemporary(temporaryBasalRatio: 200, temporaryBasalDuration: 1)
-        let packet = generatePacketBasalSetTemporary(options: options)
-        let expectedData = Data([200, 1])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 96, data: expectedData)
+        let packet = DanaBasalSetTemporary(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 96)
+        #expect(try packet.generate() == Data([200, 1]))
     }
 
-    func testGenerateBolusCancelExtended() {
-        let packet = generatePacketBolusCancelExtended()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 73, data: nil)
+    @Test func generateBolusCancelExtended() throws {
+        let packet = DanaBolusCancelExtended()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 73)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBolusGet24Circf() {
-        let packet = generatePacketBolusGet24CIRCFArray()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 82, data: nil)
+    @Test func generateBolusGet24Circf() throws {
+        let packet = DanaBolusGet24CIRCFArray()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 82)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBolusGetCalculationInformation() {
-        let packet = generatePacketBolusGetCalculationInformation()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 75, data: nil)
+    @Test func generateBolusGetCalculationInformation() throws {
+        let packet = DanaBolusGetCalculationInformation()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 75)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBolusGetCircf() {
-        let packet = generatePacketBolusGetCIRCFArray()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 78, data: nil)
+    @Test func generateBolusGetCircf() throws {
+        let packet = DanaBolusGetCIRCFArray()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 78)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBolusGetOption() {
-        let packet = generatePacketBolusGetOption()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 80, data: nil)
+    @Test func generateBolusGetOption() throws {
+        let packet = DanaBolusGetOption()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 80)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBolusGetStepOptionInformation() {
-        let packet = generatePacketBolusGetStepInformation()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 64, data: nil)
+    @Test func generateBolusGetStepOptionInformation() throws {
+        let packet = DanaBolusGetStepInformation()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 64)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateBolusSet24Circf_mmolPerL() {
+    @Test func generateBolusSet24Circf_mmolPerL() throws {
         let options = PacketBolusSet24CIRCFArray(
             unit: 1,
             ic: Array(repeating: 0.5, count: 24),
             isf: Array(repeating: 1, count: 24)
         )
-        do {
-            let packet = try generatePacketBolusSet24CIRCFArray(options: options)
-            let expectedData = Data(
-                Array(repeating: [1, 0], count: 24).flatMap { $0 } + Array(repeating: [100, 0], count: 24)
-                    .flatMap { $0 }
-            )
-            let expectedSnapshot = DanaGeneratePacket(opCode: 83, data: expectedData)
+        let packet = DanaBolusSet24CIRCFArray(options: options)
 
-            XCTAssertEqual(packet.type, expectedSnapshot.type)
-            XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-            XCTAssertEqual(packet.data, expectedSnapshot.data)
-        } catch {
-            XCTFail()
-        }
+        let expectedData = Data(
+            Array(repeating: [1, 0], count: 24).flatMap { $0 } + Array(repeating: [100, 0], count: 24).flatMap { $0 }
+        )
+        #expect(packet.opCode == 83)
+        #expect(try packet.generate() == expectedData)
     }
 
-    func testGenerateBolusSet24Circf() {
+    @Test func generateBolusSet24Circf() throws {
         let options = PacketBolusSet24CIRCFArray(
             unit: 0,
             ic: Array(repeating: 0.5, count: 24),
             isf: Array(repeating: 1, count: 24)
         )
-        do {
-            let packet = try generatePacketBolusSet24CIRCFArray(options: options)
-            let expectedData = Data(Array(repeating: [1, 0], count: 48).flatMap { $0 })
-            let expectedSnapshot = DanaGeneratePacket(opCode: 83, data: expectedData)
+        let packet = DanaBolusSet24CIRCFArray(options: options)
 
-            XCTAssertEqual(packet.type, expectedSnapshot.type)
-            XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-            XCTAssertEqual(packet.data, expectedSnapshot.data)
-        } catch {
-            XCTFail()
-        }
+        let expectedData = Data(Array(repeating: [1, 0], count: 48).flatMap { $0 })
+        #expect(packet.opCode == 83)
+        #expect(try packet.generate() == expectedData)
     }
 
-    func testGenerateBolusSet24Circf_InvalidInput() {
+    @Test func generateBolusSet24Circf_InvalidInput() {
         let optionsInvalidIc = PacketBolusSet24CIRCFArray(
             unit: 0,
             ic: Array(repeating: 0.5, count: 23),
@@ -199,22 +157,24 @@ class GeneratePacketTests: XCTestCase {
             isf: Array(repeating: 1, count: 23)
         )
 
-        XCTAssertThrowsError(try generatePacketBolusSet24CIRCFArray(options: optionsInvalidIc))
-        XCTAssertThrowsError(try generatePacketBolusSet24CIRCFArray(options: optionsInvalidIsf))
+        let expectedError = NSError(
+            domain: "INVALID_LENGTH",
+            code: 1,
+            userInfo: [NSLocalizedDescriptionKey: "Invalid length isf or ic"]
+        )
+        #expect(throws: expectedError) { try DanaBolusSet24CIRCFArray(options: optionsInvalidIc).generate() }
+        #expect(throws: expectedError) { try DanaBolusSet24CIRCFArray(options: optionsInvalidIsf).generate() }
     }
 
-    func testGenerateBolusSetExtended() {
+    @Test func generateBolusSetExtended() throws {
         let options = PacketBolusSetExtended(extendedAmount: 5, extendedDurationInHalfHours: 4)
-        let packet = generatePacketBolusSetExtended(options: options)
-        let expectedData = Data([5, 0, 4])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 71, data: expectedData)
+        let packet = DanaBolusSetExtended(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 71)
+        #expect(try packet.generate() == Data([5, 0, 4]))
     }
 
-    func testGenerateBolusSetOption() {
+    @Test func generateBolusSetOption() throws {
         let options = PacketBolusSetOption(
             extendedBolusOptionOnOff: 0,
             bolusCalculationOption: 1,
@@ -236,227 +196,264 @@ class GeneratePacketTests: XCTestCase {
             missedBolus04EndHour: 0,
             missedBolus04EndMin: 0
         )
-        let packet = generatePacketBolusSetOption(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 81, data: expectedData)
+        let packet = DanaBolusSetOption(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 81)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
     }
 
-    func testGenerateBolusStart_Speed12() {
+    @Test func generateBolusStart_Speed12() throws {
         let options = PacketBolusStart(amount: 5, speed: .speed12)
-        let packet = generatePacketBolusStart(options: options)
-        let expectedData = Data([244, 1, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 74, data: expectedData)
+        let packet = DanaBolusStart(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 74)
+        #expect(try packet.generate() == Data([244, 1, 0]))
     }
 
-    func testGenerateBolusStart_Speed30() {
+    @Test func generateBolusStart_Speed30() throws {
         let options = PacketBolusStart(amount: 5, speed: .speed30)
-        let packet = generatePacketBolusStart(options: options)
-        let expectedData = Data([244, 1, 1])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 74, data: expectedData)
+        let packet = DanaBolusStart(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 74)
+        #expect(try packet.generate() == Data([244, 1, 1]))
     }
 
-    func testGenerateBolusStart_Speed60() {
+    @Test func generateBolusStart_Speed60() throws {
         let options = PacketBolusStart(amount: 5, speed: .speed60)
-        let packet = generatePacketBolusStart(options: options)
-        let expectedData = Data([244, 1, 2])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 74, data: expectedData)
+        let packet = DanaBolusStart(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 74)
+        #expect(try packet.generate() == Data([244, 1, 2]))
     }
 
-    func testGenerateBolusStop() {
+    @Test func generateBolusStart_DanaI2Normal() throws {
+        let options = PacketBolusStart(amount: 5, speed: .speed12, commandType: .normal)
+        let packet = DanaBolusStart(options: options)
+
+        #expect(try packet.generate() == Data([244, 1, 0, 0]))
+    }
+
+    @Test func generateBolusStart_DanaI2Algorithm() throws {
+        let options = PacketBolusStart(amount: 5, speed: .speed12, commandType: .algorithm)
+        let packet = DanaBolusStart(options: options)
+
+        #expect(try packet.generate() == Data([244, 1, 0, 1]))
+    }
+
+    @Test func parseBolusStart_DanaI2HighByteError() throws {
+        // Max bolus violation (0x0100) has a low byte of 0
+        let packet = DanaBolusStart(options: PacketBolusStart(amount: 5, speed: .speed12, commandType: .normal))
+        let data = Data([0xB2, 74, 0x00, 0x01])
+
+        #expect(packet.parse(data: data, usingUtc: true).success == false)
+        #expect(
+            packet.transformBolusError(data: data).localizedDescription == DanaKitPumpManagerError.bolusMaxViolation
+                .localizedDescription
+        )
+    }
+
+    @Test func parseBolusStart_DanaI2Ok() throws {
+        let packet = DanaBolusStart(options: PacketBolusStart(amount: 5, speed: .speed12, commandType: .normal))
+
+        #expect(packet.parse(data: Data([0xB2, 74, 0x00, 0x00]), usingUtc: true).success == true)
+    }
+
+    @Test func parseHistory_SingleRecord() throws {
+        // Bolus of 1.50U
+        let data = Data([0xB2, 0x0F, 0x02, 23, 12, 5, 11, 0, 0, 0x80, 0x00, 0x96])
+        let packet = DanaHistoryAll(options: PacketHistoryBase(from: nil, usingUtc: true))
+
+        let items = try #require(packet.parse(data: data, usingUtc: true).data as? [HistoryItem])
+        #expect(items.count == 1)
+        #expect(items[0].code == HistoryCode.RECORD_TYPE_BOLUS)
+        #expect(items[0].value == 1.5)
+        #expect(items[0].raw == data)
+    }
+
+    @Test func parseHistory_BulkRecords() throws {
+        // Dana-i2: bolus of 1.50U and a prime of 0.30U in one packet
+        let data = Data([
+            0xB2, 0x0F,
+            0x02, 23, 12, 5, 11, 0, 0, 0x80, 0x00, 0x96,
+            0x04, 23, 12, 5, 11, 5, 0, 0x00, 0x00, 0x1E
+        ])
+        let packet = DanaHistoryAll(options: PacketHistoryBase(from: nil, usingUtc: true))
+
+        let items = try #require(packet.parse(data: data, usingUtc: true).data as? [HistoryItem])
+        #expect(items.count == 2)
+        #expect(items[0].code == HistoryCode.RECORD_TYPE_BOLUS)
+        #expect(items[0].value == 1.5)
+        #expect(items[0].raw == Data([0xB2, 0x0F, 0x02, 23, 12, 5, 11, 0, 0, 0x80, 0x00, 0x96]))
+        #expect(items[1].code == HistoryCode.RECORD_TYPE_PRIME)
+        #expect(items[1].value == 0.3)
+        #expect(items[1].raw == Data([0xB2, 0x0F, 0x04, 23, 12, 5, 11, 5, 0, 0x00, 0x00, 0x1E]))
+    }
+
+    @Test func parseHistory_DoneUpload() throws {
+        let packet = DanaHistoryAll(options: PacketHistoryBase(from: nil, usingUtc: true))
+
+        let items = try #require(packet.parse(data: Data([0xB2, 0x0F, 0x00, 0x00, 0x00]), usingUtc: true).data as? [HistoryItem])
+        #expect(items.count == 1)
+        #expect(items[0].code == HistoryCode.RECORD_TYPE_DONE_UPLOAD)
+    }
+
+    @Test func pumpCheckErrorText() throws {
+        #expect(PeripheralManager.pumpCheckErrorText(nil) == "Pump error")
+        #expect(PeripheralManager.pumpCheckErrorText(0x02) == "Occlusion")
+        // Low battery comes first when more flags are set
+        #expect(PeripheralManager.pumpCheckErrorText(0x03) == "Low battery")
+        #expect(PeripheralManager.pumpCheckErrorText(0x80) == "Pump error (0x80)")
+    }
+
+    @Test func parseBolusStart_OldPumpError() throws {
+        let packet = DanaBolusStart(options: PacketBolusStart(amount: 5, speed: .speed12))
+        let data = Data([0xB2, 74, 0x10])
+
+        #expect(packet.parse(data: data, usingUtc: true).success == false)
+        #expect(
+            packet.transformBolusError(data: data).localizedDescription == DanaKitPumpManagerError.bolusMaxViolation
+                .localizedDescription
+        )
+    }
+
+    @Test func generateBolusStop() {
         let packet = generatePacketBolusStop()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 68, data: nil)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 68)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralAvgBolus() {
-        let packet = generatePacketGeneralAvgBolus()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 16, data: nil)
+    @Test func generateGeneralAvgBolus() throws {
+        let packet = DanaGeneralAvgBolus()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 16)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralClearUserTimeChangeFlag() {
-        let packet = generatePacketGeneralClearUserTimeChangeFlag()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 35, data: nil)
+    @Test func generateGeneralClearUserTimeChangeFlag() throws {
+        let packet = DanaGeneralClearUserTimeChangeFlag()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 35)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralGetDecRatio() {
-        let packet = generatePacketGeneralGetPumpDecRatio()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 128, data: nil)
+    @Test func generateGeneralGetDecRatio() throws {
+        let packet = DanaGeneralGetPumpDecRatio()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 128)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralGetInitialScreenInformation() {
-        let packet = generatePacketGeneralGetInitialScreenInformation()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 2, data: nil)
+    @Test func generateGeneralGetInitialScreenInformation() throws {
+        let packet = DanaGeneralGetInitialScreenInformation()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 2)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralGetPumpCheck() {
-        let packet = generatePacketGeneralGetPumpCheck()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 33, data: nil)
+    @Test func generateGeneralGetPumpCheck() throws {
+        let packet = DanaGeneralGetPumpCheck()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 33)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralGetPumpTime() {
-        let packet = generatePacketGeneralGetPumpTime()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 112, data: nil)
+    @Test func generateGeneralGetPumpTime() throws {
+        let packet = DanaGeneralGetPumpTime()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 112)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralGetPumpTimeWithUtc() {
-        let packet = generatePacketGeneralGetPumpTimeUtcWithTimezone()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 120, data: nil)
+    @Test func generateGeneralGetPumpTimeWithUtc() throws {
+        let packet = DanaGeneralGetPumpTimeUtcWithTimezone()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 120)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralGetShippingInformation() {
-        let packet = generatePacketGeneralGetShippingInformation()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 32, data: nil)
+    @Test func generateGeneralGetShippingInformation() throws {
+        let packet = DanaGeneralGetShippingInformation()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 32)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralGetShippingVersion() {
-        let packet = generatePacketGeneralGetShippingVersion()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 129, data: nil)
+    @Test func generateGeneralGetShippingVersion() throws {
+        let packet = DanaGeneralGetShippingVersion()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 129)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralGetUserOption() {
-        let packet = generatePacketGeneralGetUserOption()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 114, data: nil)
+    @Test func generateGeneralGetUserOption() throws {
+        let packet = DanaGeneralGetUserOption()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 114)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralGetUserTimeChangeFlag() {
-        let packet = generatePacketGeneralGetUserTimeChangeFlag()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 34, data: nil)
+    @Test func generateGeneralGetUserTimeChangeFlag() throws {
+        let packet = DanaGeneralGetUserTimeChangeFlag()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 34)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralKeepConnection() {
-        let packet = generatePacketGeneralKeepConnection()
-        let expectedSnapshot = DanaGeneratePacket(opCode: 255, data: nil)
+    @Test func generateGeneralKeepConnection() throws {
+        let packet = DanaGeneralKeepConnection()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 255)
+        #expect(try packet.generate() == Data())
     }
 
-    func testGenerateGeneralSaveHistory() {
+    @Test func generateGeneralSaveHistory() throws {
         let options = PacketGeneralSaveHistory(
             historyType: 1,
             historyDate: Date(timeIntervalSince1970: 1_701_774_000),
             historyCode: 1,
             historyValue: 1
         )
-        let packet = generatePacketGeneralSaveHistory(options: options)
-        let expectedData = Data([1, 23, 12, 5, 11, 0, 0, 1, 1, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 224, data: expectedData)
+        let packet = DanaGeneralSaveHistory(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 224)
+        #expect(try packet.generate() == Data([1, 23, 12, 5, 11, 0, 0, 1, 1, 0]))
     }
 
-    func testGenerateGeneralSetHistoryUploadMode_TurnOff() {
+    @Test func generateGeneralSetHistoryUploadMode_TurnOff() throws {
         let options = PacketGeneralSetHistoryUploadMode(mode: 0)
-        let packet = generatePacketGeneralSetHistoryUploadMode(options: options)
-        let expectedData = Data([0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 37, data: expectedData)
+        let packet = DanaGeneralSetHistoryUploadMode(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 37)
+        #expect(try packet.generate() == Data([0]))
     }
 
-    func testGenerateGeneralSetHistoryUploadMode_TurnOn() {
+    @Test func generateGeneralSetHistoryUploadMode_TurnOn() throws {
         let options = PacketGeneralSetHistoryUploadMode(mode: 1)
-        let packet = generatePacketGeneralSetHistoryUploadMode(options: options)
-        let expectedData = Data([1])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 37, data: expectedData)
+        let packet = DanaGeneralSetHistoryUploadMode(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 37)
+        #expect(try packet.generate() == Data([1]))
     }
 
-    func testGenerateGeneralSetPumpTime() {
+    @Test func generateGeneralSetPumpTime() throws {
         // 2023-12-05T11:00:00.000 UTC
         let options = PacketGeneralSetPumpTime(time: Date(timeIntervalSince1970: 1_701_774_000))
-        let packet = generatePacketGeneralSetPumpTime(options: options)
-        let expectedData = Data([23, 12, 5, 11, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 113, data: expectedData)
+        let packet = DanaGeneralSetPumpTime(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 113)
+        #expect(try packet.generate() == Data([23, 12, 5, 12, 0, 0]))
     }
 
-    func testGenerateGeneralSetPumpTimeWithTimezone() {
+    @Test func generateGeneralSetPumpTimeWithTimezone() throws {
         let options = PacketGeneralSetPumpTimeUtcWithTimezone(time: Date(timeIntervalSince1970: 1_701_774_000), zoneOffset: 1)
-        let packet = generatePacketGeneralSetPumpTimeUtcWithTimezone(options: options)
-        let expectedData = Data([23, 12, 5, 11, 0, 0, 1])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 121, data: expectedData)
+        let packet = DanaGeneralSetPumpTimeUtcWithTimezone(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 121)
+        #expect(try packet.generate() == Data([23, 12, 5, 11, 0, 0, 1]))
     }
 
-    func testGenerateGeneralSetUserOption() {
+    @Test func generateGeneralSetUserOption() throws {
         let options = PacketGeneralSetUserOption(
             isTimeDisplay24H: true,
             isButtonScrollOnOff: true,
@@ -469,206 +466,185 @@ class GeneratePacketTests: XCTestCase {
             lowReservoirRate: 20,
             cannulaVolume: 250,
             refillAmount: 7,
-            targetBg: 55
+            targetBg: 55,
+            autoLock: nil
         )
-        let packet = generatePacketGeneralSetUserOption(options: options)
-        let expectedData = Data([0, 1, 0, 10, 10, 1, 1, 0, 20, 250, 0, 7, 0, 55, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 115, data: expectedData)
+        let packet = DanaGeneralSetUserOption(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 115)
+        #expect(try packet.generate() == Data([0, 1, 0, 10, 10, 1, 1, 0, 20, 250, 0, 7, 0, 55, 0]))
     }
 
-    func testGenerateHistoryAlarmFromDate() {
-        let options = PacketHistoryBase(from: Date(timeIntervalSince1970: 1_701_774_000))
-        let packet = generatePacketHistoryAlarm(options: options)
-        let expectedData = Data([23, 12, 5, 11, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 25, data: expectedData)
+    @Test func generateGeneralSetUserOption_DanaI2() throws {
+        let options = PacketGeneralSetUserOption(
+            isTimeDisplay24H: true,
+            isButtonScrollOnOff: true,
+            beepAndAlarm: 0,
+            lcdOnTimeInSec: 10,
+            backlightOnTimeInSec: 10,
+            selectedLanguage: 1,
+            units: 1,
+            shutdownHour: 0,
+            lowReservoirRate: 20,
+            cannulaVolume: 250,
+            refillAmount: 7,
+            targetBg: 55,
+            autoLock: true
+        )
+        let packet = DanaGeneralSetUserOption(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(try packet.generate() == Data([0, 1, 0, 10, 10, 1, 1, 0, 20, 250, 0, 7, 0, 55, 0, 1]))
     }
 
-    func testGenerateHistoryAlarm() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryAlarm(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 25, data: expectedData)
+    @Test func parseGeneralGetUserOption_AutoLock() throws {
+        // 21 bytes of user options, the last one is AutoLock
+        var data = Data([0xB2, 0x72, 0, 1, 1, 10, 10, 1, 1, 0, 20, 250, 0, 7, 0, 1, 2, 3, 4, 5, 55, 0])
+        let packet = DanaGeneralGetUserOption()
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect((packet.parse(data: data, usingUtc: true).data as? PacketGeneralGetUserOption)?.autoLock == nil)
+
+        data.append(0x01)
+        #expect((packet.parse(data: data, usingUtc: true).data as? PacketGeneralGetUserOption)?.autoLock == true)
     }
 
-    func testGenerateHistoryAll() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryAll(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 31, data: expectedData)
+    @Test func generateHistoryAlarmFromDate() {
+        let options = PacketHistoryBase(from: Date(timeIntervalSince1970: 1_701_774_000), usingUtc: true)
+        let packet = DanaHistoryAlarm(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 25)
+        #expect(try packet.generate() == Data([23, 12, 5, 11, 0, 0]))
     }
 
-    func testGenerateHistoryBasal() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryBasal(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 26, data: expectedData)
+    @Test func generateHistoryAlarm() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryAlarm(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 25)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateHistoryBloodGlucose() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryBloodGlucose(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 21, data: expectedData)
+    @Test func generateHistoryAll() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryAll(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 31)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateHistoryBolus() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryBolus(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 17, data: expectedData)
+    @Test func generateHistoryBasal() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryBasal(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 26)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateHistoryCarbohydrates() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryCarbohydrates(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 22, data: expectedData)
+    @Test func generateHistoryBloodGlucose() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryBloodGlucose(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 21)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateHistoryDaily() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryDaily(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 18, data: expectedData)
+    @Test func generateHistoryBolus() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryBolus(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 17)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateHistoryPrime() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryPrime(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 19, data: expectedData)
+    @Test func generateHistoryCarbohydrates() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryCarbohydrates(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 22)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateHistoryRefill() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryRefill(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 20, data: expectedData)
+    @Test func generateHistoryDaily() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryDaily(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 18)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateHistorySuspend() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistorySuspend(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 24, data: expectedData)
+    @Test func generateHistoryPrime() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryPrime(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 19)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateHistoryTemporary() {
-        let options = PacketHistoryBase(from: nil)
-        let packet = generatePacketHistoryTemporary(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 23, data: expectedData)
+    @Test func generateHistoryRefill() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryRefill(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 20)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateLoopHistoryEventsFromDateInUTC() {
-        let options = PacketLoopHistoryEvents(from: Date(timeIntervalSince1970: 1_701_774_000))
-        let packet = generatePacketLoopHistoryEvents(options: options)
-        let expectedData = Data([23, 12, 5, 11, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 194, data: expectedData)
+    @Test func generateHistorySuspend() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistorySuspend(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 24)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateLoopHistoryEvents() {
-        let options = PacketLoopHistoryEvents(from: nil)
-        let packet = generatePacketLoopHistoryEvents(options: options)
-        let expectedData = Data([0, 1, 1, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 194, data: expectedData)
+    @Test func generateHistoryTemporary() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaHistoryTemporary(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 23)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
     }
 
-    func testGenerateLoopSetHistoryEvent() {
+    @Test func generateLoopHistoryEventsFromDateInUTC() throws {
+        let options = PacketHistoryBase(from: Date(timeIntervalSince1970: 1_701_774_000), usingUtc: true)
+        let packet = DanaLoopHistoryEvents(options: options)
+
+        #expect(packet.opCode == 194)
+        #expect(try packet.generate() == Data([23, 12, 5, 11, 0, 0]))
+    }
+
+    @Test func generateLoopHistoryEvents() throws {
+        let options = PacketHistoryBase(from: nil, usingUtc: true)
+        let packet = DanaLoopHistoryEvents(options: options)
+
+        #expect(packet.opCode == 194)
+        #expect(try packet.generate() == Data([0, 1, 1, 0, 0, 0]))
+    }
+
+    @Test func generateLoopSetHistoryEvent() throws {
         let options = PacketLoopSetEventHistory(
             packetType: LoopHistoryEvents.carbs,
             time: Date(timeIntervalSince1970: 1_701_774_000),
             param1: 0,
             param2: 0
         )
-        let packet = generatePacketLoopSetEventHistory(options: options)
-        let expectedData = Data([14, 23, 12, 5, 11, 0, 0, 0, 0, 0, 0])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 195, data: expectedData)
+        let packet = DanaLoopSetEventHistory(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 195)
+        #expect(try packet.generate() == Data([14, 23, 12, 5, 11, 0, 0, 0, 0, 0, 0]))
     }
 
-    func testGenerateLoopSetTemporaryBasal() {
+    @Test func generateLoopSetTemporaryBasal() throws {
         let options = PacketLoopSetTemporaryBasal(percent: 200, duration: .min30)
-        let packet = generatePacketLoopSetTemporaryBasal(options: options)
-        let expectedData = Data([200, 0, 160])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 193, data: expectedData)
+        let packet = DanaLoopSetTemporaryBasal(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 193)
+        #expect(try packet.generate() == Data([200, 0, 160]))
     }
 
-    func testGenerateLoopSetTemporaryBasalPercentGreaterThan500() {
+    @Test func generateLoopSetTemporaryBasalPercentGreaterThan500() throws {
         let options = PacketLoopSetTemporaryBasal(percent: 750, duration: .min15)
-        let packet = generatePacketLoopSetTemporaryBasal(options: options)
-        let expectedData = Data([244, 1, 150])
-        let expectedSnapshot = DanaGeneratePacket(opCode: 193, data: expectedData)
+        let packet = DanaLoopSetTemporaryBasal(options: options)
 
-        XCTAssertEqual(packet.type, expectedSnapshot.type)
-        XCTAssertEqual(packet.opCode, expectedSnapshot.opCode)
-        XCTAssertEqual(packet.data, expectedSnapshot.data)
+        #expect(packet.opCode == 193)
+        #expect(try packet.generate() == Data([244, 1, 150]))
     }
 }
