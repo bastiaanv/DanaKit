@@ -201,14 +201,17 @@ public class UnfinalizedDose: NSObject {
     }
 
     public var rawValue: RawValue {
-        [
+        var raw: RawValue = [
             "type": type.rawValue,
             "startDate": startDate,
             "expectedEndDate": expectedEndDate,
             "value": value,
-            "deliveredUnits": deliveredUnits,
-            "insulinType": insulinType?.rawValue as Any,
-            "automatic": automatic as Any
+            "deliveredUnits": deliveredUnits
         ]
+        // Only store optional values when they are set. A boxed nil is not a
+        // property-list value, so it makes saving the whole pump manager state fail.
+        raw["insulinType"] = insulinType?.rawValue
+        raw["automatic"] = automatic
+        return raw
     }
 }
