@@ -968,6 +968,7 @@
       }
     },
     "%lf%@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -21838,6 +21839,7 @@
       }
     },
     "Pump management actions are locked.\nLong press either button to unlock." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
