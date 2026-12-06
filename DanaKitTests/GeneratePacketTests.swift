@@ -438,11 +438,21 @@ import Testing
 
     @Test func generateGeneralSetPumpTime() throws {
         // 2023-12-05T11:00:00.000 UTC
-        let options = PacketGeneralSetPumpTime(time: Date(timeIntervalSince1970: 1_701_774_000))
+        let time = Date(timeIntervalSince1970: 1_701_774_000)
+        let options = PacketGeneralSetPumpTime(time: time)
         let packet = DanaGeneralSetPumpTime(options: options)
 
+        // This packet sets the pump's clock to the phone's local time, so the expected bytes
+        // depend on the time zone the tests run in (12:00 in CET, 03:00 in PST, 11:00 in UTC).
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let local = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: time)
+        let expected = Data([
+            local.year! - 2000, local.month!, local.day!, local.hour!, local.minute!, local.second!
+        ].map { UInt8($0) })
+
         #expect(packet.opCode == 113)
-        #expect(try packet.generate() == Data([23, 12, 5, 12, 0, 0]))
+        #expect(try packet.generate() == expected)
     }
 
     @Test func generateGeneralSetPumpTimeWithTimezone() throws {
