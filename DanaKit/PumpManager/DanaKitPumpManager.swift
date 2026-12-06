@@ -194,9 +194,10 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     }
 
     func clearAlerts() {
-        pumpDelegate.notify {
-            $0?.retractAlert(identifier: DanaKitNotification.disconnectWarning.identifier)
-            $0?.retractAlert(identifier: DanaKitNotification.disconnectedReminder(after: .minutes(1)).identifier)
+        pumpDelegate.notify { delegate in
+            for identifier in DanaKitNotification.retractableIdentifiers {
+                delegate?.retractAlert(identifier: identifier)
+            }
         }
     }
 }
