@@ -20,6 +20,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2022 LoopKit Authors. All rights reserved.</string>
+	<key>com.loopkit.Loop.DeviceManufacturer</key>
+	<string>SOOIL</string>
+	<key>com.loopkit.Loop.PluginSubtitle</key>
+	<string>Dana RS, Dana-i, Dana-i2</string>
 	<key>com.loopkit.Loop.PumpManagerDisplayName</key>
 	<string>Dana-i/RS</string>
 	<key>com.loopkit.Loop.PumpManagerIdentifier</key>
