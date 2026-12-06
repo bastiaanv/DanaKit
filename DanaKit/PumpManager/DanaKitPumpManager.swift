@@ -78,6 +78,9 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     let log = DanaLogger(category: "DanaKitPumpManager")
 
     private let pumpQueue = DispatchQueue(label: "com.DanaKit.PumpManager", qos: .userInitiated)
+    /// Serial queue for pump syncs and the delayed disconnect, which ran on the delegate queue
+    /// Loop used to provide before LoopKit dropped it.
+    let syncQueue = DispatchQueue(label: "com.DanaKit.PumpManager.sync", qos: .utility)
 
     public let pumpDelegate = WeakSynchronizedDelegate<PumpManagerDelegate>()
     private let statusObservers = WeakSynchronizedSet<PumpManagerStatusObserver>()
@@ -148,7 +151,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
             self.state.reservoirLevel = 215
             self.state.batteryRemaining = 85
             self.state.batteryAge = Date.now
-            self.state.isPumpSuspended = false
+            self.state.basalDeliveryOrdinal = .active
             self.state.bolusState = .noBolus
             self.state.lastStatusDate = Date.now
             self.state.pumpTime = Date.now
@@ -179,7 +182,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
                     return
                 }
 
-                delegate.pumpManagerBLEHeartbeatDidFire(self)
+                await delegate.pumpManagerBLEHeartbeatDidFire(self)
             }
             lastHeartbeat = Date()
         }
@@ -220,16 +223,17 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
         backgroundTask.stopBackgroundTask()
     }
 
+    // Alerts go through notify so they reach the delegate in order with the pump events.
     func setAlert(notification: DanaKitNotification) {
-        Task {
-            await pumpDelegate.delegate?.issueAlert(notification.alert)
+        pumpDelegate.notify { delegate in
+            await delegate?.issueAlert(notification.alert)
         }
     }
 
     func clearAlerts() {
-        Task {
+        pumpDelegate.notify { delegate in
             for identifier in DanaKitNotification.retractableIdentifiers {
-                await pumpDelegate.delegate?.retractAlert(identifier: identifier)
+                await delegate?.retractAlert(identifier: identifier)
             }
         }
     }
@@ -256,14 +260,6 @@ extension DanaKitPumpManager: PumpManager {
         DanaKitPumpManager.onboardingSupportedBolusVolumes
     }
 
-    public var delegateQueue: DispatchQueue! {
-        get {
-            pumpDelegate.queue
-        }
-        set {
-            pumpDelegate.queue = newValue
-        }
-    }
 
     public var supportedBasalRates: [Double] {
         DanaKitPumpManager.onboardingSupportedBasalRates
@@ -389,7 +385,17 @@ extension DanaKitPumpManager: PumpManager {
     }
 
     public func enactBolus(
-        decisionId: UUID?,
+        doseId: UUID,
+        units: Double,
+        activationType: BolusActivationType,
+        completion: @escaping (PumpManagerError?) -> Void
+    ) {
+        _enactBolus(doseId: doseId, units: units, activationType: activationType, completion: completion)
+    }
+
+    /// A bolus the pump manager starts itself (a prime) has no Loop dose id.
+    private func _enactBolus(
+        doseId: UUID?,
         units: Double,
         activationType: BolusActivationType,
         completion: @escaping (PumpManagerError?) -> Void
@@ -453,7 +459,7 @@ extension DanaKitPumpManager: PumpManager {
                             duration: duration,
                             activationType: activationType,
                             insulinType: self.state.insulinType,
-                            decisionId: decisionId
+                            doseId: doseId
                         )
 
                         self.doseProgressState = DanaKitDoseProgressState(total: units)
@@ -473,15 +479,15 @@ extension DanaKitPumpManager: PumpManager {
                                     dose: dose,
                                     date: dose.startDate
                                 )
-                                delegate.pumpManager(
-                                    self,
-                                    hasNewPumpEvents: [event],
-                                    lastReconciliation: self.state.lastStatusDate,
-                                    replacePendingEvents: false,
-                                ) { error in
-                                    if let error = error {
-                                        self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                                    }
+                                do {
+                                    try await delegate.pumpManager(
+                                        self,
+                                        hasNewPumpEvents: [event],
+                                        lastReconciliation: self.state.lastStatusDate,
+                                        replacePendingEvents: false
+                                    )
+                                } catch {
+                                    self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
                                 }
                             }
                         }
@@ -515,7 +521,7 @@ extension DanaKitPumpManager: PumpManager {
 
     public func enactPrime(unit: Double, completion: @escaping (PumpManagerError?) -> Void) {
         isPriming = true
-        enactBolus(decisionId: nil, units: unit, activationType: .manualNoRecommendation) { error in
+        _enactBolus(doseId: nil, units: unit, activationType: .manualNoRecommendation) { error in
             self.isPriming = false
 
             if let error = error {
@@ -615,15 +621,15 @@ extension DanaKitPumpManager: PumpManager {
                     return
                 }
 
-                delegate.pumpManager(
-                    self,
-                    hasNewPumpEvents: [NewPumpEvent.bolus(dose: dose, date: dose.startDate)],
-                    lastReconciliation: self.state.lastStatusDate,
-                    replacePendingEvents: true,
-                ) { error in
-                    if let error = error {
-                        self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                    }
+                do {
+                    try await delegate.pumpManager(
+                        self,
+                        hasNewPumpEvents: [NewPumpEvent.bolus(dose: dose, date: dose.startDate)],
+                        lastReconciliation: self.state.lastStatusDate,
+                        replacePendingEvents: true
+                    )
+                } catch {
+                    self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
                 }
             }
 
@@ -643,13 +649,24 @@ extension DanaKitPumpManager: PumpManager {
             type: .delegate
         )
 
-        _enactTempBasal(decisionId: nil, percentage: percentage, for: duration, automatic: automatic, completion: completion)
+        _enactTempBasal(doseId: nil, percentage: percentage, for: duration, automatic: automatic, completion: completion)
     }
 
     public func enactTempBasal(
-        decisionId: UUID?,
+        doseId: UUID,
         unitsPerHour: Double,
         for duration: TimeInterval,
+        completion: @escaping (PumpManagerError?) -> Void
+    ) {
+        enactTempBasal(doseId: doseId, unitsPerHour: unitsPerHour, for: duration, automatic: true, completion: completion)
+    }
+
+    /// For temp basals the kit's own UI sets (such as stopping one), which have no Loop dose id.
+    public func enactTempBasal(
+        doseId: UUID?,
+        unitsPerHour: Double,
+        for duration: TimeInterval,
+        automatic: Bool,
         completion: @escaping (PumpManagerError?) -> Void
     ) {
         log.info("Enact temp basal. Value: \(unitsPerHour) U/hr, duration: \(duration) sec")
@@ -674,7 +691,7 @@ extension DanaKitPumpManager: PumpManager {
             return
         }
 
-        _enactTempBasal(decisionId: decisionId, percentage: percentage, for: duration, automatic: true, completion: completion)
+        _enactTempBasal(doseId: doseId, percentage: percentage, for: duration, automatic: automatic, completion: completion)
     }
 
     /// NOTE: There are 2 ways to set a temp basal:
@@ -683,7 +700,7 @@ extension DanaKitPumpManager: PumpManager {
     /// Currently, this is implemented with a simpel U/hr -> % calculator
     /// NOTE: A temp basal >200% for 30 min (or full hour) is rescheduled to 15min
     private func _enactTempBasal(
-        decisionId: UUID?,
+        doseId: UUID?,
         percentage: UInt16,
         for duration: TimeInterval,
         automatic: Bool,
@@ -786,7 +803,7 @@ extension DanaKitPumpManager: PumpManager {
                             self.disconnect()
 
                             self.reportBasal(
-                                decisionId: decisionId,
+                                doseId: doseId,
                                 unitsPerHour: unitsPerHour,
                                 duration: duration,
                                 percentage: percentage,
@@ -819,7 +836,7 @@ extension DanaKitPumpManager: PumpManager {
                             }
 
                             self.reportBasal(
-                                decisionId: decisionId,
+                                doseId: doseId,
                                 unitsPerHour: unitsPerHour,
                                 duration: duration,
                                 percentage: percentage,
@@ -852,7 +869,7 @@ extension DanaKitPumpManager: PumpManager {
                             }
 
                             self.reportBasal(
-                                decisionId: decisionId,
+                                doseId: doseId,
                                 unitsPerHour: unitsPerHour,
                                 duration: duration,
                                 percentage: percentage,
@@ -890,7 +907,7 @@ extension DanaKitPumpManager: PumpManager {
                             }
 
                             self.reportBasal(
-                                decisionId: decisionId,
+                                doseId: doseId,
                                 unitsPerHour: unitsPerHour,
                                 duration: duration,
                                 percentage: percentage,
@@ -920,7 +937,7 @@ extension DanaKitPumpManager: PumpManager {
     }
 
     private func reportBasal(
-        decisionId: UUID?,
+        doseId: UUID?,
         unitsPerHour: Double,
         duration: Double,
         percentage _: UInt16,
@@ -938,7 +955,7 @@ extension DanaKitPumpManager: PumpManager {
                 insulinType: state.insulinType,
                 automatic: automatic,
                 startDate: startDate,
-                decisionId: decisionId
+                doseId: doseId
             )
             events.append(NewPumpEvent.tempBasal(
                 dose: basalDose.toDoseEntry(endDate: nil),
@@ -975,15 +992,15 @@ extension DanaKitPumpManager: PumpManager {
                 return
             }
 
-            delegate.pumpManager(
-                self,
-                hasNewPumpEvents: events,
-                lastReconciliation: self.state.lastStatusDate,
-                replacePendingEvents: true,
-            ) { error in
-                if let error = error {
-                    self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                }
+            do {
+                try await delegate.pumpManager(
+                    self,
+                    hasNewPumpEvents: events,
+                    lastReconciliation: self.state.lastStatusDate,
+                    replacePendingEvents: true
+                )
+            } catch {
+                self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
             }
         }
     }
@@ -1054,15 +1071,15 @@ extension DanaKitPumpManager: PumpManager {
                                 return
                             }
 
-                            delegate.pumpManager(
-                                self,
-                                hasNewPumpEvents: events,
-                                lastReconciliation: self.state.lastStatusDate,
-                                replacePendingEvents: true,
-                            ) { error in
-                                if let error = error {
-                                    self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                                }
+                            do {
+                                try await delegate.pumpManager(
+                                    self,
+                                    hasNewPumpEvents: events,
+                                    lastReconciliation: self.state.lastStatusDate,
+                                    replacePendingEvents: true
+                                )
+                            } catch {
+                                self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
                             }
                         }
 
@@ -1121,17 +1138,17 @@ extension DanaKitPumpManager: PumpManager {
                                 return
                             }
 
-                            delegate.pumpManager(
-                                self,
-                                hasNewPumpEvents: [NewPumpEvent.resume(
-                                    dose: self.state.basalDose.toDoseEntry(endDate: nil)
-                                )],
-                                lastReconciliation: self.state.lastStatusDate,
-                                replacePendingEvents: true,
-                            ) { error in
-                                if let error = error {
-                                    self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                                }
+                            do {
+                                try await delegate.pumpManager(
+                                    self,
+                                    hasNewPumpEvents: [NewPumpEvent.resume(
+                                        dose: self.state.basalDose.toDoseEntry(endDate: nil)
+                                    )],
+                                    lastReconciliation: self.state.lastStatusDate,
+                                    replacePendingEvents: true
+                                )
+                            } catch {
+                                self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
                             }
                         }
 
@@ -1383,7 +1400,7 @@ extension DanaKitPumpManager: PumpManager {
                                 return
                             }
 
-                            delegate.pumpManager(self, didAdjustPumpClockBy: offset)
+                            await delegate.pumpManager(self, didAdjustPumpClockBy: offset)
                         }
 
                         self.log.info("Pump time synced!")
@@ -1486,7 +1503,7 @@ public extension DanaKitPumpManager {
                     return
                 }
 
-                delegate.pumpManagerDidUpdateState(self)
+                await delegate.pumpManagerDidUpdateState(self)
                 delegate.pumpManager(self, didUpdate: status, oldStatus: oldStatus)
             }
 
@@ -1513,7 +1530,7 @@ public extension DanaKitPumpManager {
                 return
             }
 
-            delegate.pumpManagerBLEHeartbeatDidFire(self)
+            await delegate.pumpManagerBLEHeartbeatDidFire(self)
         }
     }
 
@@ -1544,18 +1561,16 @@ public extension DanaKitPumpManager {
                 return
             }
 
-            Task {
-                await delegate.issueAlert(loopAlert)
-            }
-            delegate.pumpManager(
-                self,
-                hasNewPumpEvents: events,
-                lastReconciliation: self.state.lastStatusDate,
-                replacePendingEvents: true,
-            ) { error in
-                if let error = error {
-                    self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                }
+            await delegate.issueAlert(loopAlert)
+            do {
+                try await delegate.pumpManager(
+                    self,
+                    hasNewPumpEvents: events,
+                    lastReconciliation: self.state.lastStatusDate,
+                    replacePendingEvents: true
+                )
+            } catch {
+                self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
             }
         }
     }
@@ -1642,7 +1657,7 @@ public extension DanaKitPumpManager {
                 self?.disconnect()
             }
 
-            self.delegateQueue.asyncAfter(deadline: .now() + 1, execute: work)
+            self.syncQueue.asyncAfter(deadline: .now() + 1, execute: work)
 
             guard let doseEntry = state.bolusDose else {
                 log.error("No doseEntry available...")
@@ -1671,27 +1686,24 @@ public extension DanaKitPumpManager {
                     return
                 }
 
-                delegate.pumpManager(
-                    self,
-                    didReadReservoirValue: self.state.reservoirLevel,
-                    at: self.state.lastStatusDate,
-                ) { result in
-                    switch result {
-                    case let .failure(error):
-                        self.handlePumpDelegateError(method: "didReadReservoirValue", error)
-                    case .success:
-                        break
-                    }
+                do {
+                    _ = try await delegate.pumpManager(
+                        self,
+                        didReadReservoirValue: self.state.reservoirLevel,
+                        at: self.state.lastStatusDate
+                    )
+                } catch {
+                    self.handlePumpDelegateError(method: "didReadReservoirValue", error)
                 }
-                delegate.pumpManager(
-                    self,
-                    hasNewPumpEvents: events,
-                    lastReconciliation: self.state.lastStatusDate,
-                    replacePendingEvents: true,
-                ) { error in
-                    if let error = error {
-                        self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                    }
+                do {
+                    try await delegate.pumpManager(
+                        self,
+                        hasNewPumpEvents: events,
+                        lastReconciliation: self.state.lastStatusDate,
+                        replacePendingEvents: true
+                    )
+                } catch {
+                    self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
                 }
             }
         }
@@ -1730,16 +1742,16 @@ public extension DanaKitPumpManager {
                 return
             }
 
-            delegate.pumpManager(self, didError: .uncertainDelivery)
-            delegate.pumpManager(
-                self,
-                hasNewPumpEvents: events,
-                lastReconciliation: self.state.lastStatusDate,
-                replacePendingEvents: true,
-            ) { error in
-                if let error = error {
-                    self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                }
+            await delegate.pumpManager(self, didError: .uncertainDelivery)
+            do {
+                try await delegate.pumpManager(
+                    self,
+                    hasNewPumpEvents: events,
+                    lastReconciliation: self.state.lastStatusDate,
+                    replacePendingEvents: true
+                )
+            } catch {
+                self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
             }
         }
     }

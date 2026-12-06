@@ -11,14 +11,14 @@ public class UnfinalizedDose: NSObject {
     public var deliveredUnits: Double = 0
     public let insulinType: InsulinType?
     public let automatic: Bool?
-    public let decisionId: UUID?
+    public let doseId: UUID?
 
     public convenience init(
         units: Double,
         duration: TimeInterval,
         activationType: BolusActivationType,
         insulinType: InsulinType?,
-        decisionId: UUID? = nil
+        doseId: UUID? = nil
     ) {
         self.init(
             type: .bolus,
@@ -28,7 +28,7 @@ public class UnfinalizedDose: NSObject {
             deliveredUnits: 0,
             insulinType: insulinType,
             automatic: activationType.isAutomatic,
-            decisionId: decisionId
+            doseId: doseId
         )
     }
 
@@ -74,7 +74,7 @@ public class UnfinalizedDose: NSObject {
         insulinType: InsulinType?,
         automatic: Bool,
         startDate: Date = Date.now,
-        decisionId: UUID? = nil
+        doseId: UUID? = nil
     ) {
         self.init(
             type: .tempBasal,
@@ -84,7 +84,7 @@ public class UnfinalizedDose: NSObject {
             deliveredUnits: 0,
             insulinType: insulinType,
             automatic: automatic,
-            decisionId: decisionId
+            doseId: doseId
         )
     }
 
@@ -96,7 +96,7 @@ public class UnfinalizedDose: NSObject {
         deliveredUnits: Double,
         insulinType: InsulinType?,
         automatic: Bool?,
-        decisionId: UUID? = nil
+        doseId: UUID? = nil
     ) {
         self.type = type
         self.startDate = startDate
@@ -105,7 +105,7 @@ public class UnfinalizedDose: NSObject {
         self.deliveredUnits = deliveredUnits
         self.insulinType = insulinType
         self.automatic = automatic
-        self.decisionId = decisionId
+        self.doseId = doseId
     }
 
     public func toDoseEntry(endDate: Date?) -> DoseEntry {
@@ -125,7 +125,7 @@ public class UnfinalizedDose: NSObject {
                 endDate: endDate,
                 value: value,
                 unit: .units,
-                decisionId: decisionId,
+                doseId: doseId,
                 deliveredUnits: isMutable ? nil : deliveredUnits,
                 insulinType: insulinType,
                 automatic: automatic,
@@ -138,7 +138,7 @@ public class UnfinalizedDose: NSObject {
                 startDate: startDate,
                 value: roundBasalRate(value),
                 unit: .unitsPerHour,
-                decisionId: nil,
+                doseId: nil,
                 insulinType: insulinType
             )
 
@@ -159,7 +159,7 @@ public class UnfinalizedDose: NSObject {
                 endDate: actualEndDate,
                 value: value,
                 unit: .unitsPerHour,
-                decisionId: decisionId,
+                doseId: doseId,
                 deliveredUnits: isMutable ? nil : roundBasalRate(value * (duration / .hours(1))),
                 insulinType: insulinType,
                 automatic: automatic,
@@ -198,7 +198,8 @@ public class UnfinalizedDose: NSObject {
         let deliveredUnits = rawValue["deliveredUnits"] as? Double ?? 0
         let insulinType = (rawValue["insulinType"] as? InsulinType.RawValue).flatMap { InsulinType(rawValue: $0) }
         let automatic = rawValue["automatic"] as? Bool
-        let decisionId = (rawValue["decisionId"] as? String).flatMap { UUID(uuidString: $0) }
+        // State saved before doseId replaced decisionId used the "decisionId" key.
+        let doseId = ((rawValue["doseId"] ?? rawValue["decisionId"]) as? String).flatMap { UUID(uuidString: $0) }
 
         self.init(
             type: type,
@@ -208,7 +209,7 @@ public class UnfinalizedDose: NSObject {
             deliveredUnits: deliveredUnits,
             insulinType: insulinType,
             automatic: automatic,
-            decisionId: decisionId
+            doseId: doseId
         )
     }
 
@@ -224,7 +225,7 @@ public class UnfinalizedDose: NSObject {
         // property-list value, so it makes saving the whole pump manager state fail.
         raw["insulinType"] = insulinType?.rawValue
         raw["automatic"] = automatic
-        raw["decisionId"] = decisionId?.uuidString
+        raw["doseId"] = doseId?.uuidString
         return raw
     }
 }

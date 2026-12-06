@@ -4,57 +4,57 @@ import LoopKit
 import Testing
 
 struct UnfinalizedDoseTests {
-    @Test func bolusCarriesDecisionId() {
-        let decisionId = UUID()
+    @Test func bolusCarriesDoseId() {
+        let doseId = UUID()
         let dose = UnfinalizedDose(
             units: 1,
             duration: 12,
             activationType: .automatic,
             insulinType: .novolog,
-            decisionId: decisionId
+            doseId: doseId
         )
 
-        #expect(dose.toDoseEntry(endDate: nil).decisionId == decisionId)
-        #expect(dose.toDoseEntry(endDate: Date.now).decisionId == decisionId)
+        #expect(dose.toDoseEntry(endDate: nil).doseId == doseId)
+        #expect(dose.toDoseEntry(endDate: Date.now).doseId == doseId)
     }
 
-    @Test func tempBasalCarriesDecisionId() {
-        let decisionId = UUID()
+    @Test func tempBasalCarriesDoseId() {
+        let doseId = UUID()
         let dose = UnfinalizedDose(
             tempRate: 1,
             duration: .minutes(30),
             insulinType: .novolog,
             automatic: true,
-            decisionId: decisionId
+            doseId: doseId
         )
 
-        #expect(dose.toDoseEntry(endDate: nil).decisionId == decisionId)
-        #expect(dose.toDoseEntry(endDate: Date.now).decisionId == decisionId)
+        #expect(dose.toDoseEntry(endDate: nil).doseId == doseId)
+        #expect(dose.toDoseEntry(endDate: Date.now).doseId == doseId)
     }
 
-    @Test func decisionIdDefaultsToNil() {
+    @Test func doseIdDefaultsToNil() {
         let dose = UnfinalizedDose(units: 1, duration: 12, activationType: .manualNoRecommendation, insulinType: nil)
 
-        #expect(dose.toDoseEntry(endDate: nil).decisionId == nil)
-        #expect(dose.rawValue["decisionId"] == nil)
+        #expect(dose.toDoseEntry(endDate: nil).doseId == nil)
+        #expect(dose.rawValue["doseId"] == nil)
     }
 
-    @Test func rawValueRoundTripKeepsDecisionId() throws {
-        let decisionId = UUID()
+    @Test func rawValueRoundTripKeepsDoseId() throws {
+        let doseId = UUID()
         let dose = UnfinalizedDose(
             tempRate: 1,
             duration: .minutes(30),
             insulinType: .novolog,
             automatic: true,
-            decisionId: decisionId
+            doseId: doseId
         )
 
         let restored = try #require(UnfinalizedDose(rawValue: dose.rawValue))
-        #expect(restored.decisionId == decisionId)
-        #expect(restored.toDoseEntry(endDate: nil).decisionId == decisionId)
+        #expect(restored.doseId == doseId)
+        #expect(restored.toDoseEntry(endDate: nil).doseId == doseId)
     }
 
-    @Test func rawValueWithoutDecisionIdRestores() throws {
+    @Test func rawValueWithoutDoseIdRestores() throws {
         let startDate = Date(timeIntervalSince1970: 1_701_774_000)
         let oldRawValue: UnfinalizedDose.RawValue = [
             "type": DoseType.bolus.rawValue,
@@ -73,7 +73,26 @@ struct UnfinalizedDoseTests {
         #expect(restored.deliveredUnits == 0.5)
         #expect(restored.insulinType == .novolog)
         #expect(restored.automatic == true)
-        #expect(restored.decisionId == nil)
+        #expect(restored.doseId == nil)
+    }
+
+    @Test func rawValueWithLegacyDecisionIdKeyRestoresDoseId() throws {
+        let id = UUID()
+        let startDate = Date(timeIntervalSince1970: 1_701_774_000)
+        let oldRawValue: UnfinalizedDose.RawValue = [
+            "type": DoseType.tempBasal.rawValue,
+            "startDate": startDate,
+            "expectedEndDate": startDate.addingTimeInterval(.minutes(30)),
+            "value": 1.0,
+            "deliveredUnits": 0.0,
+            "automatic": true,
+            "decisionId": id.uuidString
+        ]
+
+        let restored = try #require(UnfinalizedDose(rawValue: oldRawValue))
+        #expect(restored.doseId == id)
+        #expect(restored.rawValue["doseId"] as? String == id.uuidString)
+        #expect(restored.rawValue["decisionId"] == nil)
     }
 
     // The pump manager state is saved as a property list, so every rawValue
@@ -105,13 +124,13 @@ struct UnfinalizedDoseTests {
     }
 
     @Test func tempBasalDoseIsPropertyList() throws {
-        let decisionId = UUID()
+        let doseId = UUID()
         let dose = UnfinalizedDose(
             tempRate: 1.2,
             duration: .minutes(30),
             insulinType: .novolog,
             automatic: true,
-            decisionId: decisionId
+            doseId: doseId
         )
 
         let restored = try #require(try propertyListRoundTrip(dose))
@@ -119,6 +138,6 @@ struct UnfinalizedDoseTests {
         #expect(restored.value == 1.2)
         #expect(restored.insulinType == .novolog)
         #expect(restored.automatic == true)
-        #expect(restored.decisionId == decisionId)
+        #expect(restored.doseId == doseId)
     }
 }

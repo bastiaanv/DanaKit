@@ -5,7 +5,7 @@ import LoopKit
 
 extension DanaKitPumpManager {
     public func syncPump(_ completion: ((Date?) -> Void)?) {
-        delegateQueue.async {
+        syncQueue.async {
             let this = self
             self.log.info("Syncing pump data")
             self.logDeviceCommunication("Syncing pump data", type: .delegate)
@@ -49,29 +49,26 @@ extension DanaKitPumpManager {
                             return
                         }
 
-                        delegate.pumpManager(
-                            this,
-                            hasNewPumpEvents: events,
-                            lastReconciliation: this.state.lastStatusDate,
-                            replacePendingEvents: true,
-                        ) { error in
-                            if let error = error {
-                                this.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                            }
+                        do {
+                            try await delegate.pumpManager(
+                                this,
+                                hasNewPumpEvents: events,
+                                lastReconciliation: this.state.lastStatusDate,
+                                replacePendingEvents: true
+                            )
+                        } catch {
+                            this.handlePumpDelegateError(method: "hasNewPumpEvents", error)
                         }
-                        delegate.pumpManager(
-                            this,
-                            didReadReservoirValue: this.state.reservoirLevel,
-                            at: this.state.lastStatusDate,
-                        ) { result in
-                            switch result {
-                            case let .failure(error):
-                                this.handlePumpDelegateError(method: "didReadReservoirValue", error)
-                            case .success:
-                                break
-                            }
+                        do {
+                            _ = try await delegate.pumpManager(
+                                this,
+                                didReadReservoirValue: this.state.reservoirLevel,
+                                at: this.state.lastStatusDate
+                            )
+                        } catch {
+                            this.handlePumpDelegateError(method: "didReadReservoirValue", error)
                         }
-                        delegate.pumpManagerDidUpdateState(this)
+                        await delegate.pumpManagerDidUpdateState(this)
                     }
 
                     self.log.info("Sync successful!")

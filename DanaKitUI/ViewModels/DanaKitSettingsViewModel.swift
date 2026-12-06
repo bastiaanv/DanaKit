@@ -270,7 +270,7 @@ class DanaKitSettingsViewModel: ObservableObject {
         isUpdatingPumpState = true
 
         // Stop temp basal
-        pumpManager.enactTempBasal(decisionId: nil, unitsPerHour: 0, for: 0, completion: { error in
+        pumpManager.enactTempBasal(doseId: nil, unitsPerHour: 0, for: 0, automatic: true, completion: { error in
             DispatchQueue.main.async {
                 self.isUpdatingPumpState = false
             }
