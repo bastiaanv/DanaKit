@@ -710,6 +710,12 @@ extension PeripheralManager {
                 clearReadBuffer()
                 return .unrecoverable
             }
+
+            // Dropping the old data can leave less than a header behind, e.g. only the opening bytes
+            // of the next message. Wait for the rest instead of reading past the end of the buffer
+            guard readBuffer.count >= 6 else {
+                return .incomplete
+            }
         }
 
         let length = Int(readBuffer[2])
