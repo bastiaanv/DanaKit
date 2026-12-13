@@ -173,6 +173,7 @@ extension BluetoothManager {
             }
 
             pumpManagerDelegate.state.reservoirLevel = data.reservoirRemainingUnits
+            pumpManagerDelegate.state.reservoirLevelDate = Date.now
             pumpManagerDelegate.state.batteryRemaining = data.batteryRemaining
             pumpManagerDelegate.state.basalDeliveryOrdinal = data.basalDeliveryOrdinal
             pumpManagerDelegate.state.bolusState = .noBolus

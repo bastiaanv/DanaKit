@@ -149,6 +149,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
             self.state.pumpProtocol = 0x0A
             self.state.isConnected = true
             self.state.reservoirLevel = 215
+            self.state.reservoirLevelDate = Date.now
             self.state.batteryRemaining = 85
             self.state.batteryAge = Date.now
             self.state.basalDeliveryOrdinal = .active
@@ -321,7 +322,8 @@ extension DanaKitPumpManager: PumpManager {
             pumpBatteryChargeRemaining: state.batteryRemaining / 100,
             basalDeliveryState: state.basalDeliveryState,
             bolusState: bolusState(state.bolusState),
-            insulinType: state.insulinType
+            insulinType: state.insulinType,
+            reservoirLevel: state.statusReservoirLevel
         )
     }
 
@@ -1645,6 +1647,7 @@ public extension DanaKitPumpManager {
                    let data = resultInitialScreenInformation.data as? PacketGeneralGetInitialScreenInformation
                 {
                     state.reservoirLevel = data.reservoirRemainingUnits
+                    state.reservoirLevelDate = Date.now
                 }
             } catch {}
 

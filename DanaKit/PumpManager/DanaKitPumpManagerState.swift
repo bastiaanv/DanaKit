@@ -24,6 +24,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         bleIdentifier = rawValue["bleIdentifier"] as? String
         isConnected = false // To prevent having an old isConnected state
         reservoirLevel = rawValue["reservoirLevel"] as? Double ?? 0
+        reservoirLevelDate = rawValue["reservoirLevelDate"] as? Date
         hwModel = rawValue["hwModel"] as? UInt8 ?? 0
         pumpProtocol = rawValue["pumpProtocol"] as? UInt8 ?? 0
         encryptionMode = rawValue["encryptionMode"] as? UInt8 ?? DanaKitPumpManagerState.getEncryptionMode(hwModel)
@@ -167,6 +168,7 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         value["deviceName"] = deviceName
         value["bleIdentifier"] = bleIdentifier
         value["reservoirLevel"] = reservoirLevel
+        value["reservoirLevelDate"] = reservoirLevelDate
         value["hwModel"] = hwModel
         value["pumpProtocol"] = pumpProtocol
         value["encryptionMode"] = encryptionMode
@@ -230,6 +232,18 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
 
     /// Current reservoir levels
     public var reservoirLevel: Double = 0
+
+    /// When `reservoirLevel` was last read from the pump. nil until the first successful read
+    public var reservoirLevelDate: Date?
+
+    /// The reservoir level for the pump manager status. nil until it has been read from the pump
+    public var statusReservoirLevel: ReservoirLevel? {
+        guard reservoirLevelDate != nil else {
+            return nil
+        }
+
+        return .measured(units: reservoirLevel)
+    }
 
     /// The hardware model of the pump. Dertermines the friendly device name
     public var hwModel: UInt8 = 0x00
@@ -473,6 +487,7 @@ extension DanaKitPumpManagerState: CustomDebugStringConvertible {
             "* pumpTime: \(pumpTime ?? Date.distantPast)",
             "* insulinType: \(String(describing: insulinType))",
             "* reservoirLevel: \(reservoirLevel)",
+            "* reservoirLevelDate: \(reservoirLevelDate ?? Date.distantPast)",
             "* bolusState: \(bolusState.rawValue)",
             "* basalDeliveryOrdinal: \(basalDeliveryOrdinal)",
             "* basalProfileNumber: \(basalProfileNumber)",
