@@ -12,20 +12,14 @@ class PeripheralManager: NSObject {
     private var pumpManager: DanaKitPumpManager
     private let encryptor = DanaKitEncryption()
 
-    /// Guards `readBuffer`, `readBufferUpdatedAt`, `writeQueue`, `pendingCommand` and `writeResponse`.
+    /// Guards `readBuffer`, `writeQueue`, `pendingCommand` and `writeResponse`.
     /// Those are touched from both the thread issuing the command and the bluetooth queue
     private let stateLock = NSLock()
-    private var readBuffer = Data([])
-    private var readBufferUpdatedAt: Date?
+    private var readBuffer = ReadBuffer()
 
     private let okCharCodes: [UInt8] = [0x4F, 0x4B] // O, K
     private let pumpCharCodes: [UInt8] = [0x50, 0x55, 0x4D, 0x50] // P, U, M, P
     private let busyCharCodes: [UInt8] = [0x42, 0x55, 0x53, 0x59] // B, U, S, Y
-
-    private let PACKET_START_BYTE: UInt8 = 0xA5
-    private let PACKET_END_BYTE: UInt8 = 0x5A
-    private let ENCRYPTED_START_BYTE: UInt8 = 0xAA
-    private let ENCRYPTED_END_BYTE: UInt8 = 0xEE
 
     private var readCharacteristic: CBCharacteristic?
     private var writeCharacteristic: CBCharacteristic?
@@ -158,19 +152,18 @@ class PeripheralManager: NSObject {
     /// Drops a partially received message which nobody is waiting for anymore.
     /// Must be called while holding `stateLock`
     private func discardStaleReadBuffer() {
-        guard !readBuffer.isEmpty else {
+        guard !readBuffer.data.isEmpty else {
             return
         }
 
         // The chunks of a single message arrive within milliseconds of each other. Anything older
         // belongs to a command which has been given up on
-        if let updatedAt = readBufferUpdatedAt, Date.now.timeIntervalSince(updatedAt) < .seconds(2) {
+        if let updatedAt = readBuffer.updatedAt, Date.now.timeIntervalSince(updatedAt) < .seconds(2) {
             return
         }
 
-        log.warning("Discarding \(readBuffer.count) bytes of a message which was never completed")
-        readBuffer = Data([])
-        readBufferUpdatedAt = nil
+        log.warning("Discarding \(readBuffer.data.count) bytes of a message which was never completed")
+        readBuffer.clear()
     }
 
     private func connectionFailure(_ error: any Error) {
@@ -632,17 +625,15 @@ extension PeripheralManager {
             data = encryptor.decodeSecondLevel(data: data)
         }
 
-        let rawMessage: Data
-        switch appendToReadBuffer(data) {
-        case .incomplete:
-            return
-        case .unrecoverable:
-            bluetoothManager.manager.cancelPeripheralConnection(connectedDevice)
-            return
-        case let .message(message):
-            rawMessage = message
-        }
+        appendToReadBuffer(data)
 
+        // One chunk can complete more than one message
+        while let message = nextMessage() {
+            processRawMessage(message)
+        }
+    }
+
+    private func processRawMessage(_ rawMessage: Data) {
         log.debug("Received message! Starting to decrypt data: \(rawMessage.hexString())", type: .receive)
         let decryptedData = encryptor.decodePacket(buffer: rawMessage, deviceName: deviceName)
 
@@ -670,86 +661,35 @@ extension PeripheralManager {
         log.error("Received invalid packet type \(decryptedData[0])", type: .receive)
     }
 
-    private enum ReadBufferResult {
-        /// The message is still being assembled
-        case incomplete
-        /// A complete raw message, ready to be decrypted
-        case message(Data)
-        /// The received data cannot be interpreted at all. The connection should be dropped
-        case unrecoverable
-    }
-
-    /// Adds the received chunk to the read buffer and hands back the raw message once it is complete
-    private func appendToReadBuffer(_ data: Data) -> ReadBufferResult {
+    private func appendToReadBuffer(_ data: Data) {
         stateLock.lock()
         defer { stateLock.unlock() }
 
         readBuffer.append(data)
-        readBufferUpdatedAt = Date.now
-
-        guard readBuffer.count >= 6 else {
-            // Buffer is not ready to be processed
-            return .incomplete
-        }
-
-        if
-            !(readBuffer[0] == PACKET_START_BYTE || readBuffer[0] == ENCRYPTED_START_BYTE) ||
-            !(readBuffer[1] == PACKET_START_BYTE || readBuffer[1] == ENCRYPTED_START_BYTE)
-        {
-            // The buffer does not start with the opening bytes. Check if the buffer is filled with old data
-            if let indexStartByte = readBuffer.firstIndex(of: PACKET_START_BYTE) {
-                readBuffer = readBuffer.subdata(in: indexStartByte ..< readBuffer.count)
-            } else if let indexEncryptedStartByte = readBuffer.firstIndex(of: ENCRYPTED_START_BYTE) {
-                readBuffer = readBuffer.subdata(in: indexEncryptedStartByte ..< readBuffer.count)
-            } else {
-                log
-                    .error(
-                        "Received invalid packets. Starting bytes do not exists in message. Encryption mode possibly wrong Data: \(readBuffer.hexString())",
-                        type: .receive
-                    )
-                clearReadBuffer()
-                return .unrecoverable
-            }
-        }
-
-        let length = Int(readBuffer[2])
-        guard length + 7 == readBuffer.count else {
-            guard readBuffer.count < length + 7 else {
-                // The buffer can never complete anymore. Get rid of it, otherwise every following
-                // message would be appended to it and this connection would never receive anything again
-                log
-                    .error(
-                        "Read buffer got out of sync. Should be: \(length + 7), currently: \(readBuffer.count). Data: \(readBuffer.hexString())"
-                    )
-                clearReadBuffer()
-                return .incomplete
-            }
-
-            // Not all packets have been received yet...
-            log.debug("Not all packets have been received yet - Should be: \(length + 7), currently: \(readBuffer.count)")
-            return .incomplete
-        }
-
-        guard
-            readBuffer[length + 5] == PACKET_END_BYTE || readBuffer[length + 5] == ENCRYPTED_END_BYTE,
-            readBuffer[length + 6] == PACKET_END_BYTE || readBuffer[length + 6] == ENCRYPTED_END_BYTE
-        else {
-            // Invalid packets received...
-            log.error("Received invalid packets. Ending bytes do not match. Data: \(readBuffer.hexString())")
-            clearReadBuffer()
-            return .incomplete
-        }
-
-        let rawMessage = readBuffer
-        clearReadBuffer()
-
-        return .message(rawMessage)
     }
 
-    /// Must be called while holding `stateLock`
-    private func clearReadBuffer() {
-        readBuffer = Data([])
-        readBufferUpdatedAt = nil
+    /// Hands back the next complete message, or nil when there is none (yet)
+    private func nextMessage() -> Data? {
+        stateLock.lock()
+        let result = readBuffer.nextMessage()
+        stateLock.unlock()
+
+        switch result {
+        case let .message(message):
+            return message
+        case .incomplete:
+            return nil
+        case let .invalid(data):
+            log.error("Received invalid packets. Ending bytes do not match. Data: \(data.hexString())")
+            return nil
+        case let .unrecoverable(data):
+            log.error(
+                "Received invalid packets. Starting bytes do not exists in message. Encryption mode possibly wrong Data: \(data.hexString())",
+                type: .receive
+            )
+            bluetoothManager.manager.cancelPeripheralConnection(connectedDevice)
+            return nil
+        }
     }
 
     private func processMessage(_ data: Data) {
