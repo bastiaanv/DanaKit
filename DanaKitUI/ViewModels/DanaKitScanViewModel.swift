@@ -53,11 +53,6 @@ class DanaKitScanViewModel: ObservableObject {
     }
 
     func connect(_ item: ScanResultItem) {
-        guard let pumpManager = pumpManager else {
-            log.error("No pump manager...")
-            return
-        }
-      
         #if targetEnvironment(simulator)
         stopScan()
 

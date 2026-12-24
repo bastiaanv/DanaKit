@@ -148,7 +148,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
             self.state.reservoirLevel = 215
             self.state.batteryRemaining = 85
             self.state.batteryAge = Date.now
-            self.state.isPumpSuspended = false
+            self.state.basalDeliveryOrdinal = .active
             self.state.bolusState = .noBolus
             self.state.lastStatusDate = Date.now
             self.state.pumpTime = Date.now
