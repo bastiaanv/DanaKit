@@ -260,7 +260,8 @@ extension DanaKitPumpManager {
                     events.append(NewPumpEvent(
                         date: item.timestamp,
                         dose: nil,
-                        raw: item.raw,
+                        // LoopKit sees events with the same raw value as duplicates, so this one needs its own
+                        raw: item.raw + Data("prime".utf8),
                         title: "Prime \(value)U",
                         type: .prime,
                         alarmType: nil
@@ -284,7 +285,8 @@ extension DanaKitPumpManager {
                     events.append(NewPumpEvent(
                         date: item.timestamp,
                         dose: nil,
-                        raw: item.raw,
+                        // LoopKit sees events with the same raw value as duplicates, so this one needs its own
+                        raw: item.raw + Data("reservoir".utf8),
                         title: "Rewind \(item.value ?? 0)U",
                         type: .replaceComponent(componentType: .reservoir),
                         alarmType: nil

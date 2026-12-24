@@ -40,6 +40,24 @@ struct HistorySyncTests {
         #expect(Set(first.map(\.raw)).count == 2)
         #expect(first.map(\.raw) == second.map(\.raw))
     }
+
+    @Test func primeAndRefillEventsHaveTheirOwnRawValue() {
+        // Prime of 0.3U at 11:05 UTC and refill of 300U at 11:09 UTC
+        let primeRecord = Data([0xB2, 0x0F, 0x04, 23, 12, 5, 11, 5, 0, 0x00, 0x00, 0x1E])
+        let refillRecord = Data([0xB2, 0x0F, 0x05, 23, 12, 5, 11, 9, 0, 0x00, 0x75, 0x30])
+        let pumpManager = makePumpManager(history: [primeRecord, refillRecord])
+
+        let events = pumpManager.syncHistory()
+
+        #expect(events.map(\.type) == [
+            .replaceComponent(componentType: .infusionSet),
+            .prime,
+            .rewind,
+            .replaceComponent(componentType: .reservoir)
+        ])
+        #expect(Set(events.map(\.raw)).count == 4)
+        #expect(events.map(\.raw) == pumpManager.syncHistory().map(\.raw))
+    }
 }
 
 /// Answers a history request with fixed records and accepts every other command
