@@ -42,10 +42,11 @@ struct HistorySyncTests {
     }
 
     @Test func primeAndRefillEventsHaveTheirOwnRawValue() {
-        // Prime of 0.3U at 11:05 UTC and refill of 300U at 11:09 UTC
-        let primeRecord = Data([0xB2, 0x0F, 0x04, 23, 12, 5, 11, 5, 0, 0x00, 0x00, 0x1E])
-        let refillRecord = Data([0xB2, 0x0F, 0x05, 23, 12, 5, 11, 9, 0, 0x00, 0x75, 0x30])
-        let pumpManager = makePumpManager(history: [primeRecord, refillRecord])
+        // Records as a Dana-i sends them, with other dates and amounts. The prime of the tube has to be ignored
+        let cannulaPrimeRecord = Data([0xB2, 0x1F, 0x04, 23, 12, 5, 11, 5, 37, 0x43, 0x00, 0x1E])
+        let tubePrimeRecord = Data([0xB2, 0x1F, 0x04, 23, 12, 5, 11, 5, 32, 0x50, 0x03, 0xB6])
+        let refillRecord = Data([0xB2, 0x1F, 0x05, 23, 12, 5, 11, 3, 24, 0x52, 0x61, 0xA8])
+        let pumpManager = makePumpManager(history: [cannulaPrimeRecord, tubePrimeRecord, refillRecord])
 
         let events = pumpManager.syncHistory()
 
