@@ -197,7 +197,7 @@ class DanaUICoordinator: UINavigationController, @MainActor PumpManagerOnboardin
                     let dose = DoseEntry.resume(insulinType: self.pumpManager.state.insulinType)
                     delegate.pumpManager(
                         self.pumpManager,
-                        hasNewPumpEvents: [NewPumpEvent.resume(dose: dose)],
+                        hasNewPumpEvents: [NewPumpEvent.resume(dose: dose, date: dose.startDate)],
                         lastReconciliation: Date.now,
                         replacePendingEvents: true
                     ) { _ in }
