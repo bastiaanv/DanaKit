@@ -33,15 +33,17 @@ struct ReadBuffer {
         updatedAt = nil
     }
 
-    /// Takes the first message out of the buffer. Call this until it does not return a message anymore
-    mutating func nextMessage() -> Result {
+    /// Takes the first message out of the buffer. Call this until it does not return a message anymore.
+    /// `encrypted` tells which start byte to look for first when there is old data in front of the message
+    mutating func nextMessage(encrypted: Bool) -> Result {
         guard data.count >= 6 else {
             return .incomplete
         }
 
         if !Self.startBytes.contains(data[0]) || !Self.startBytes.contains(data[1]) {
             // The buffer does not start with the opening bytes. Check if the buffer is filled with old data
-            guard let start = Self.startBytes.lazy.compactMap({ [data] in data.firstIndex(of: $0) }).first else {
+            let startBytes = encrypted ? Self.startBytes.reversed() : Self.startBytes
+            guard let start = startBytes.lazy.compactMap({ [data] in data.firstIndex(of: $0) }).first else {
                 let received = data
                 clear()
                 return .unrecoverable(received)

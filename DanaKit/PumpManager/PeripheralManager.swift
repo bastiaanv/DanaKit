@@ -620,7 +620,8 @@ extension PeripheralManager {
 extension PeripheralManager {
     private func parseReceivedValue(_ receievedData: Data) {
         var data = receievedData
-        if !data.isEmpty, pumpManager.state.isConnected, encryptor.shouldDoSecondLevel() {
+        let isSecondLevel = pumpManager.state.isConnected && encryptor.shouldDoSecondLevel()
+        if !data.isEmpty, isSecondLevel {
             log.debug("Second lvl decryption", type: .receive)
             data = encryptor.decodeSecondLevel(data: data)
         }
@@ -628,7 +629,8 @@ extension PeripheralManager {
         appendToReadBuffer(data)
 
         // One chunk can complete more than one message
-        while let message = nextMessage() {
+        // The second level encryption of a DanaRS v3 uses the normal start bytes
+        while let message = nextMessage(encrypted: isSecondLevel && !encryptor.isDanaRS()) {
             processRawMessage(message)
         }
     }
@@ -669,9 +671,9 @@ extension PeripheralManager {
     }
 
     /// Hands back the next complete message, or nil when there is none (yet)
-    private func nextMessage() -> Data? {
+    private func nextMessage(encrypted: Bool) -> Data? {
         stateLock.lock()
-        let result = readBuffer.nextMessage()
+        let result = readBuffer.nextMessage(encrypted: encrypted)
         stateLock.unlock()
 
         switch result {

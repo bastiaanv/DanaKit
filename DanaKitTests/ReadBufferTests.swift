@@ -17,7 +17,7 @@ struct ReadBufferTests {
         var messages: [Data] = []
         for chunk in chunks {
             buffer.append(chunk)
-            while case let .message(message) = buffer.nextMessage() {
+            while case let .message(message) = buffer.nextMessage(encrypted: true) {
                 messages.append(message)
             }
         }
@@ -91,6 +91,17 @@ struct ReadBufferTests {
         #expect(messages(from: [Data([0x01, 0x02, 0x03]) + prime]) == [prime])
     }
 
+    @Test func strayStartByteOfTheOtherKindInOldDataIsSkipped() {
+        let normal = Data([0xA5, 0xA5]) + prime.dropFirst(2).dropLast(2) + Data([0x5A, 0x5A])
+
+        var buffer = ReadBuffer()
+        buffer.append(Data([0x01, 0xA5, 0x02]) + prime)
+        #expect(buffer.nextMessage(encrypted: true) == .message(prime))
+
+        buffer.append(Data([0x01, 0xAA, 0x02]) + normal)
+        #expect(buffer.nextMessage(encrypted: false) == .message(normal))
+    }
+
     @Test func onlyOpeningBytesLeftAfterDroppingOldData() {
         #expect(messages(from: [Data([1, 2, 3, 4]) + prime.prefix(2), prime.dropFirst(2)]) == [prime])
     }
@@ -99,11 +110,11 @@ struct ReadBufferTests {
         var buffer = ReadBuffer()
         let invalid = prime.dropLast(2) + Data([0x00, 0x00])
         buffer.append(invalid)
-        #expect(buffer.nextMessage() == .invalid(invalid))
+        #expect(buffer.nextMessage(encrypted: true) == .invalid(invalid))
 
         buffer.append(refill)
-        #expect(buffer.nextMessage() == .message(refill))
-        #expect(buffer.nextMessage() == .incomplete)
+        #expect(buffer.nextMessage(encrypted: true) == .message(refill))
+        #expect(buffer.nextMessage(encrypted: true) == .incomplete)
         #expect(buffer.updatedAt == nil)
     }
 
@@ -111,6 +122,6 @@ struct ReadBufferTests {
         var buffer = ReadBuffer()
         let data = Data([1, 2, 3, 4, 5, 6])
         buffer.append(data)
-        #expect(buffer.nextMessage() == .unrecoverable(data))
+        #expect(buffer.nextMessage(encrypted: true) == .unrecoverable(data))
     }
 }
