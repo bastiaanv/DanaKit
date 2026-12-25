@@ -549,7 +549,7 @@ extension PeripheralManager {
     private func finishConnection() {
         isConnectionFinished = true
         pumpManager.state.isConnected = true
-        log.info("Connection and encryption successful!")
+        log.info("Connection and encryption successful!", type: .connection)
 
         guard let completion = self.completion else {
             log.error("No completion available...")

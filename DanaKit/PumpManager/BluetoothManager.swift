@@ -247,7 +247,7 @@ extension BluetoothManager {
             return
         }
 
-        log.info("Connected to pump!")
+        log.info("Connected to pump!", type: .connection)
 
         self.peripheral = peripheral
         peripheralManager = PeripheralManager(peripheral, self, pumpManager, connectionCompletion)
@@ -257,11 +257,9 @@ extension BluetoothManager {
 
     func bleCentralManager(_: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         if let error = error {
-            log.error("Failed to disconnect: \(error.localizedDescription)")
-            pumpManager?.logDeviceCommunication("Dana - FAILED TO DISCONNECT: \(error.localizedDescription)", type: .connection)
+            log.error("Failed to disconnect: \(error.localizedDescription)", type: .connection)
         } else {
-            log.info("Device disconnected, name: \(peripheral.name ?? "<NO_NAME>")")
-            pumpManager?.logDeviceCommunication("Dana - Disconnected", type: .connection)
+            log.info("Device disconnected, name: \(peripheral.name ?? "<NO_NAME>")", type: .connection)
         }
 
         pumpManager?.state.isConnected = false

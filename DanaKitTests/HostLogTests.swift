@@ -123,6 +123,61 @@ import Testing
         #expect(host.lines(from: "HostLogTests.swift").map(\.deviceIdentifier) == ["ABC00001DE"])
         new.pumpManagerDelegate = nil
     }
+
+    // MARK: - One line per event
+
+    @Test func aCommandIsLoggedOnce() {
+        let pumpManager = makePumpManager()
+        pumpManager.pumpManagerDelegate = host
+
+        // Stops before it needs a connection, since there is no basal schedule
+        pumpManager.enactTempBasal(decisionId: nil, unitsPerHour: 1, for: .minutes(30)) { _ in }
+
+        #expect(host.lines(containing: "Enact temp basal").map(\.type) == [.delegate])
+        #expect(host.lines(containing: "Basal schedule is not available").map(\.type) == [.error])
+        pumpManager.pumpManagerDelegate = nil
+    }
+
+    @Test func aFailedConnectionIsLoggedOnce() {
+        let pumpManager = makePumpManager()
+        pumpManager.pumpManagerDelegate = host
+
+        pumpManager.bluetooth.ensureConnected { _ in }
+
+        #expect(host.lines(containing: "Pump is not onboarded").map(\.type) == [.connection])
+        pumpManager.pumpManagerDelegate = nil
+    }
+
+    @Test func errorsAreLoggedOnceAsAnError() {
+        let pumpManager = makePumpManager()
+        pumpManager.state.bolusDose = UnfinalizedDose(
+            units: 1,
+            duration: 12,
+            activationType: .manualNoRecommendation,
+            insulinType: nil
+        )
+        pumpManager.state.bolusState = .inProgress
+        pumpManager.pumpManagerDelegate = host
+
+        pumpManager.notifyBolusError()
+        pumpManager.handlePumpDelegateError(method: "test", NSError(domain: "test", code: 0))
+
+        #expect(host.lines(containing: "Error during bolus").map(\.type) == [.error])
+        #expect(host.lines(containing: "Received pump delegate error").map(\.type) == [.error])
+        pumpManager.pumpManagerDelegate = nil
+    }
+
+    @Test func everyLineHasTheNameOfThePumpAsIdentifier() {
+        let pumpManager = makePumpManager()
+        pumpManager.state.bleIdentifier = "00000000-0000-0000-0000-000000000000"
+        pumpManager.pumpManagerDelegate = host
+
+        pumpManager.enactTempBasal(decisionId: nil, unitsPerHour: 1, for: .minutes(30)) { _ in }
+        pumpManager.handlePumpDelegateError(method: "test", NSError(domain: "test", code: 0))
+
+        #expect(Set(host.lines.map(\.deviceIdentifier)) == ["ABC00000DE"])
+        pumpManager.pumpManagerDelegate = nil
+    }
 }
 
 /// Keeps the log lines like the device log of the host does

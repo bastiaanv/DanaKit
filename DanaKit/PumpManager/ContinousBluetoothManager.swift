@@ -145,15 +145,14 @@ class ContinousBluetoothManager: NSObject, BluetoothManager {
     func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _: String = #function) {
         if isConnected {
             resetConnectionCompletion()
-            pumpManager?.logDeviceCommunication("Dana - Connection is ok!", type: .connection)
+            log.info("Connection is ok!", type: .connection)
             updateInitialState()
             completion(.success)
 
         } else if !forcedDisconnect {
             reconnect { result in
                 guard result else {
-                    self.log.error("Failed to reconnect")
-                    self.pumpManager?.logDeviceCommunication("Dana - Couldn't reconnect", type: .connection)
+                    self.log.error("Failed to reconnect", type: .connection)
 
                     self.resetConnectionCompletion()
                     completion(.failure(NSError(domain: "Couldn't reconnect", code: -1)))
@@ -161,15 +160,14 @@ class ContinousBluetoothManager: NSObject, BluetoothManager {
                 }
 
                 self.resetConnectionCompletion()
-                self.pumpManager?.logDeviceCommunication("Dana - Reconnected!", type: .connection)
+                self.log.info("Reconnected!", type: .connection)
                 self.updateInitialState()
                 completion(.success)
             }
         } else {
             // We aren't connected, the user has disconnected the pump by hand
-            log.warning("Device is forced disconnected...")
-            pumpManager?.logDeviceCommunication(
-                "Dana - Pump is not connected. Please reconnect to pump before doing any operations",
+            log.warning(
+                "Pump is not connected. Please reconnect to pump before doing any operations",
                 type: .connection
             )
 
@@ -186,7 +184,7 @@ class ContinousBluetoothManager: NSObject, BluetoothManager {
         autoConnectUUID = nil
         forcedDisconnect = true
 
-        pumpManager?.logDeviceCommunication("Dana - Disconnected", type: .connection)
+        log.info("Disconnecting from pump", type: .connection)
         manager.cancelPeripheralConnection(peripheral)
     }
 

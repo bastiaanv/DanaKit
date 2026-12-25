@@ -50,7 +50,7 @@ class DanaLogger {
         file: String = #file,
         _ function: String = #function,
         _ line: Int = #line,
-        type: DeviceLogEntryType = .delegate
+        type: DeviceLogEntryType = .error
     ) {
         let message = "\(file.file) - \(function)#\(line): \(msg)"
         logger.error("\(message, privacy: .public)")

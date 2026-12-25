@@ -7,8 +7,7 @@ extension DanaKitPumpManager {
     public func syncPump(_ completion: ((Date?) -> Void)?) {
         delegateQueue.async {
             let this = self
-            self.log.info("Syncing pump data")
-            self.logDeviceCommunication("Syncing pump data", type: .delegate)
+            self.log.info("Syncing pump data", type: .delegate)
 
             self.bluetooth.ensureConnected { result in
                 switch result {
