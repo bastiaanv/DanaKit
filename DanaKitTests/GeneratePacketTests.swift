@@ -1,4 +1,6 @@
 @testable import DanaKit
+import Foundation
+import LoopKit
 import Testing
 
 @Suite struct GeneratePacketTests {
@@ -289,6 +291,37 @@ import Testing
         #expect(items[1].raw == Data([0xB2, 0x0F, 0x04, 23, 12, 5, 11, 5, 0, 0x00, 0x00, 0x1E]))
     }
 
+    @Test func parseHistory_ExtendedBolus() throws {
+        // Extended boluses of 1.50U which ended at 11:00 UTC. The first has the layout of a record from a
+        // Dana-i, of a bolus that was cancelled after 35 minutes. The others ran for 1h30 and 4h16
+        let packet = DanaHistoryAll(options: PacketHistoryBase(from: nil, usingUtc: true))
+        let endDate = Date(timeIntervalSince1970: 1_701_774_000)
+
+        for (param7, param8, minutes) in [(UInt8(35), UInt8(0xC0), 35.0), (30, 0xC1, 90), (16, 0xC4, 256)] {
+            let data = Data([0xB2, 0x0F, 0x02, 23, 12, 5, 11, 0, param7, param8, 0x00, 0x96])
+            let items = try #require(packet.parse(data: data, usingUtc: true).data as? [HistoryItem])
+
+            #expect(items.first?.timestamp == endDate)
+            #expect(items.first?.durationInMin == minutes)
+            #expect(items.first?.bolusStartDate == endDate.addingTimeInterval(-minutes * 60))
+        }
+    }
+
+    @Test func bolusDoseEndsAfterItsDuration() {
+        let startDate = Date(timeIntervalSince1970: 1_701_774_000)
+        let dose = DoseEntry.bolus(
+            units: 1.5,
+            deliveredUnits: 1.5,
+            duration: 90 * 60,
+            activationType: .manualNoRecommendation,
+            insulinType: nil,
+            startDate: startDate
+        )
+
+        #expect(dose.startDate == startDate)
+        #expect(dose.endDate == startDate.addingTimeInterval(90 * 60))
+    }
+
     @Test func parseHistory_DoneUpload() throws {
         let packet = DanaHistoryAll(options: PacketHistoryBase(from: nil, usingUtc: true))
 
@@ -370,6 +403,25 @@ import Testing
 
         #expect(packet.opCode == 120)
         #expect(try packet.generate() == Data())
+    }
+
+    /// The pump is in UTC+9. The exact date should not depend on that, or on the time zone of the phone
+    @Test func parseGeneralGetPumpTimeWithUtc() throws {
+        let packet = DanaGeneralGetPumpTimeUtcWithTimezone()
+        let response = packet.parse(data: Data([0xB2, 0x78, 23, 12, 5, 11, 0, 0, 9]), usingUtc: true)
+        let data = try #require(response.data as? PacketGeneralGetPumpTimeUtcWithTimezone)
+
+        #expect(data.date == Date(timeIntervalSince1970: 1_701_774_000))
+        #expect(data.timezoneOffset == 9)
+    }
+
+    @Test func historyRequestsGetMoreTime() {
+        let history = DanaHistoryAll(options: PacketHistoryBase(from: nil, usingUtc: true))
+
+        #expect(PeripheralManager.timeout(opCode: history.opCode) == 21)
+        #expect(PeripheralManager.timeout(opCode: DanaPacketType.OPCODE_REVIEW__BOLUS) == 21)
+        #expect(PeripheralManager.timeout(opCode: DanaGeneralGetPumpTime().opCode) == 4)
+        #expect(PeripheralManager.timeout(opCode: DanaBolusStop().opCode) == 4)
     }
 
     @Test func generateGeneralGetShippingInformation() throws {

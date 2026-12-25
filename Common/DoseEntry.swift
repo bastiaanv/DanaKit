@@ -11,13 +11,10 @@ public extension DoseEntry {
         startDate: Date = Date.now,
         wasProgrammedByPumpUI: Bool = false
     ) -> DoseEntry {
-        var endTime = Date.now
-        endTime.addTimeInterval(duration)
-
-        return DoseEntry(
+        DoseEntry(
             type: .bolus,
             startDate: startDate,
-            endDate: endTime,
+            endDate: startDate.addingTimeInterval(duration),
             value: units,
             unit: .units,
             decisionId: nil,
