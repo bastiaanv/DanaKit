@@ -13,7 +13,23 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     var bluetooth: BluetoothManager
 
     private var oldState: DanaKitPumpManagerState
-    public var state: DanaKitPumpManagerState
+    private let stateLock = NSRecursiveLock()
+    private var lockedState: DanaKitPumpManagerState
+    /// Touched from the bluetooth queue, the main queue and the threads issuing a command. Copying it while
+    /// another thread changes it can crash. A change happens in place, so changes to other properties are kept
+    public var state: DanaKitPumpManagerState {
+        get {
+            stateLock.lock()
+            defer { stateLock.unlock() }
+            return lockedState
+        }
+        _modify {
+            stateLock.lock()
+            defer { stateLock.unlock() }
+            yield &lockedState
+        }
+    }
+
     public var rawState: PumpManager.RawStateValue {
         state.rawValue
     }
@@ -35,10 +51,10 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     }
 
     init(state: DanaKitPumpManagerState, dateGenerator _: @escaping () -> Date = Date.init) {
-        self.state = state
+        lockedState = state
         oldState = DanaKitPumpManagerState(rawValue: state.rawValue)
 
-        bluetooth = self.state.isUsingContinuousMode ? ContinousBluetoothManager() : InteractiveBluetoothManager()
+        bluetooth = state.isUsingContinuousMode ? ContinousBluetoothManager() : InteractiveBluetoothManager()
         bluetooth.pumpManager = self
 
         DispatchQueue.main.async {
@@ -69,6 +85,7 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
             // pending dose remains and is finalized against pump history on the next sync.
             self.state.bolusState = .noBolus
         }
+        self.state.historyTracker.bolusLost(deliveredUnits: state.bolusDose?.deliveredUnits ?? 0)
     }
 
     public required convenience init?(rawState: PumpManager.RawStateValue) {
@@ -77,12 +94,15 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
 
     let log = DanaLogger(category: "DanaKitPumpManager")
 
-    private let pumpQueue = DispatchQueue(label: "com.DanaKit.PumpManager", qos: .userInitiated)
+    let pumpQueue = DispatchQueue(label: "com.DanaKit.PumpManager", qos: .userInitiated)
 
     public let pumpDelegate = WeakSynchronizedDelegate<PumpManagerDelegate>()
     private let statusObservers = WeakSynchronizedSet<PumpManagerStatusObserver>()
     private let stateObservers = WeakSynchronizedSet<StateObserver>()
     private let scanDeviceObservers = WeakSynchronizedSet<StateObserver>()
+
+    /// Only one read of the history at a time
+    let historyLock = NSLock()
 
     private var isPriming = false
     var doseProgressState: DanaKitDoseProgressState?
@@ -355,7 +375,7 @@ extension DanaKitPumpManager: PumpManager {
         return
         #endif
 
-        guard Date.now.timeIntervalSince(state.lastStatusDate) > .minutes(4) else {
+        guard !isPumpDataFresh else {
             log
                 .warning(
                     "Skipping status update because pumpData is fresh: \(Date.now.timeIntervalSince(state.lastStatusDate)) sec"
@@ -371,6 +391,11 @@ extension DanaKitPumpManager: PumpManager {
         }
 
         syncPump(completion)
+    }
+
+    /// A command also updates the date of the last status, but not when its read of the history failed
+    var isPumpDataFresh: Bool {
+        Date.now.timeIntervalSince(state.lastStatusDate) <= .minutes(4) && !state.historyTracker.needsRead
     }
 
     public func createBolusProgressReporter(reportingOn queue: DispatchQueue) -> DoseProgressReporter? {
@@ -444,8 +469,13 @@ extension DanaKitPumpManager: PumpManager {
                             return
                         }
 
-                        // Sync the pump time
-                        self.state.lastStatusPumpDateTime = self.fetchPumpTime() ?? Date.now
+                        // Do not send another command first: a small bolus can be done before that is answered
+                        self.state.historyTracker.bolusStarted(
+                            units: units,
+                            duration: duration,
+                            at: Date.now,
+                            clockOffset: self.state.pumpClockOffset
+                        )
                         self.state.lastStatusDate = Date.now
 
                         let doseEntry = UnfinalizedDose(
@@ -572,13 +602,18 @@ extension DanaKitPumpManager: PumpManager {
 
             let bolusCancelledAt = Date.now
 
-            // Sync the pump time
-            state.lastStatusPumpDateTime = fetchPumpTime() ?? Date.now
+            _ = fetchPumpClock() // Updates the difference between the clocks
+            state.historyTracker.bolusEnded(
+                deliveredUnits: state.bolusDose?.deliveredUnits ?? 0,
+                at: bolusCancelledAt,
+                clockOffset: state.pumpClockOffset
+            )
             state.lastStatusDate = Date.now
-
-            disconnect()
             state.bolusState = .noBolus
             notifyStateDidChange()
+
+            // Also disconnects. That is after reporting this bolus, since a disconnect ends a bolus too
+            defer { readHistoryAfterCommand() }
 
             guard let doseEntry = state.bolusDose else {
                 completion(.success(nil))
@@ -1022,15 +1057,14 @@ extension DanaKitPumpManager: PumpManager {
 
                         let result = try self.bluetooth.writeMessage(DanaBasalSetSuspendOn())
 
-                        let pumpTime = self.fetchPumpTime()
-                        if let pumpTime = pumpTime {
+                        let pumpClock = self.fetchPumpClock()
+                        if let pumpClock {
                             self.state.pumpTimeSyncedAt = Date.now
-                            self.state.pumpTime = pumpTime
+                            self.state.pumpTime = pumpClock.time
                         }
 
-                        self.disconnect()
-
                         guard result.success else {
+                            self.disconnect()
                             self.log.error("Pump rejected command")
                             completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedSuspensionAdjustment))
                             return
@@ -1042,7 +1076,7 @@ extension DanaKitPumpManager: PumpManager {
                             events.append(contentsOf: tempBasalEvent)
                         }
 
-                        self.state.lastStatusPumpDateTime = pumpTime ?? Date.now
+                        self.state.historyTracker.suspended(at: pumpClock?.date ?? self.estimatedPumpDate)
                         self.state.basalDeliveryOrdinal = .suspended
                         self.state.basalDose = dose
                         self.state.lastStatusDate = Date.now
@@ -1065,6 +1099,8 @@ extension DanaKitPumpManager: PumpManager {
                                 }
                             }
                         }
+
+                        self.readHistoryAfterCommand()
 
                         self.log.info("Insulin delivery suspended!")
                         self.logDeviceCommunication("Insulin delivery suspended!", type: .delegateResponse)
@@ -1095,21 +1131,20 @@ extension DanaKitPumpManager: PumpManager {
                     do {
                         let result = try self.bluetooth.writeMessage(DanaBasalSetSuspendOff())
 
-                        let pumpTime = self.fetchPumpTime()
-                        if let pumpTime = pumpTime {
+                        let pumpClock = self.fetchPumpClock()
+                        if let pumpClock {
                             self.state.pumpTimeSyncedAt = Date.now
-                            self.state.pumpTime = pumpTime
+                            self.state.pumpTime = pumpClock.time
                         }
 
-                        self.disconnect()
-
                         guard result.success else {
+                            self.disconnect()
                             self.log.error("Pump rejected command")
                             completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedSuspensionAdjustment))
                             return
                         }
 
-                        self.state.lastStatusPumpDateTime = pumpTime ?? Date.now
+                        self.state.historyTracker.resumed(at: pumpClock?.date ?? self.estimatedPumpDate)
                         self.state.basalDeliveryOrdinal = .active
                         self.state.basalDose = UnfinalizedDose(resumeStartTime: Date.now, insulinType: self.state.insulinType)
                         self.state.lastStatusDate = Date.now
@@ -1135,6 +1170,8 @@ extension DanaKitPumpManager: PumpManager {
                                 }
                             }
                         }
+
+                        self.readHistoryAfterCommand()
 
                         self.log.info("Insulin delivery resumed!")
                         self.logDeviceCommunication("Insulin delivery resumed!", type: .delegateResponse)
@@ -1580,6 +1617,7 @@ public extension DanaKitPumpManager {
         doseProgressState = nil
         state.bolusDose = nil
         state.bolusState = .noBolus
+        state.historyTracker.bolusUnknown()
         state.lastStatusDate = Date.now
         notifyStateDidChange()
     }
@@ -1634,16 +1672,18 @@ public extension DanaKitPumpManager {
                 }
             } catch {}
 
-            self.state.lastStatusPumpDateTime = fetchPumpTime() ?? Date.now
+            _ = self.fetchPumpClock() // Updates the difference between the clocks
+            self.state.historyTracker.bolusEnded(
+                deliveredUnits: deliveredUnits,
+                at: bolusCompletedAt,
+                clockOffset: self.state.pumpClockOffset
+            )
             self.state.lastStatusDate = Date.now
             self.state.bolusState = .noBolus
             self.notifyStateDidChange()
 
-            let work = DispatchWorkItem { [weak self] in
-                self?.disconnect()
-            }
-
-            self.delegateQueue.asyncAfter(deadline: .now() + 1, execute: work)
+            // Also disconnects. That is after reporting this bolus, since a disconnect ends a bolus too
+            defer { self.readHistoryAfterCommand() }
 
             guard let doseEntry = state.bolusDose else {
                 log.error("No doseEntry available...")
@@ -1699,6 +1739,9 @@ public extension DanaKitPumpManager {
     }
 
     internal func checkBolusDone() {
+        // Also for a prime, which has no dose
+        state.historyTracker.bolusLost(deliveredUnits: state.bolusDose?.deliveredUnits ?? 0)
+
         guard let doseEntry = state.bolusDose else {
             // Disconnect was done after bolus was complete!
             return
@@ -1722,6 +1765,7 @@ public extension DanaKitPumpManager {
 
         state.bolusState = .noBolus
         state.bolusDose = nil
+        state.historyTracker.needsRead = true
         state.lastStatusDate = Date.now
         notifyStateDidChange()
 

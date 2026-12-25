@@ -69,7 +69,6 @@ class PeripheralManager: NSObject {
     }
 
     func writeMessage(_ packet: DanaKitBasePacket) throws -> (any DanaParsePacketProtocol) {
-        let command = (UInt16(DanaPacketType.TYPE_RESPONSE) << 8) + UInt16(packet.opCode)
         let packetData = try packet.generate()
 
         let writeQ = DanaKitDispatchGroup()
@@ -91,8 +90,7 @@ class PeripheralManager: NSObject {
             data = encryptor.encodeSecondLevel(data: data)
         }
 
-        let isHistoryPacket = self.isHistoryPacket(opCode: command)
-        let timeout = !isHistoryPacket ? TimeInterval.seconds(4) : TimeInterval.seconds(21)
+        let timeout = Self.timeout(opCode: packet.opCode)
 
         while !data.isEmpty {
             let end = min(20, data.count)
@@ -868,7 +866,9 @@ extension PeripheralManager {
         }
     }
 
-    private func isHistoryPacket(opCode: UInt16) -> Bool {
-        opCode > DanaPacketType.OPCODE_REVIEW__BOLUS && opCode < DanaPacketType.OPCODE_REVIEW__ALL_HISTORY
+    /// The pump sends all records of a history request before it is done, which takes longer than other commands
+    static func timeout(opCode: UInt8) -> TimeInterval {
+        let historyOpCodes = DanaPacketType.OPCODE_REVIEW__BOLUS ... DanaPacketType.OPCODE_REVIEW__ALL_HISTORY
+        return historyOpCodes.contains(opCode) ? .seconds(21) : .seconds(4)
     }
 }

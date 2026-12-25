@@ -1,5 +1,8 @@
 struct PacketGeneralGetPumpTimeUtcWithTimezone: Codable {
+    /// The time as shown on the pump, read as if the pump is in the time zone of the phone
     var time: Date
+    /// The exact moment, also when the pump is in another time zone. The pump's history uses the same clock
+    var date: Date
     var timezoneOffset: Int
 }
 
@@ -31,7 +34,11 @@ class DanaGeneralGetPumpTimeUtcWithTimezone: DanaKitBasePacket {
         return DanaParsePacket(
             success: true,
             rawData: data,
-            data: PacketGeneralGetPumpTimeUtcWithTimezone(time: parsedTime, timezoneOffset: timezoneOffsetInHours)
+            data: PacketGeneralGetPumpTimeUtcWithTimezone(
+                time: parsedTime,
+                date: data.date(at: DataStart, true),
+                timezoneOffset: timezoneOffsetInHours
+            )
         )
     }
 }

@@ -183,6 +183,102 @@ struct SkippedHistoryTests {
         #expect(app.storedCount(of: .resume) == 1)
     }
 
+    /// The app is closed during a bolus and does not see the end of it
+    @Test func appBolusIsStoredOnceAfterRestart() async throws {
+        let app = TestApp()
+        try await app.startBolus(units: 10)
+
+        let restartedApp = TestApp(restarting: app)
+        restartedApp.pump.clockOffset += .minutes(3)
+        restartedApp.pump.addBolus(units: 10, endedAt: restartedApp.pump.time - .minutes(1))
+        await restartedApp.sync()
+
+        #expect(restartedApp.storedBoluses == [10])
+    }
+
+    /// The pump can deliver a bit more between its last report and the cancel
+    @Test func cancelledAppBolusWithHigherAmountInHistory() async throws {
+        let app = TestApp()
+
+        try await app.startBolus(units: 1)
+        try await app.cancelBolus(deliveredUnits: 0.4, recordedUnits: 0.45)
+        await app.sync()
+
+        #expect(app.storedBoluses == [0.4])
+    }
+
+    @Test(arguments: [-3, 3]) func appBolusIsStoredOnceInAnotherTimeZone(difference: Int) async throws {
+        let app = TestApp()
+        app.pump.timeZoneDifference = difference
+        app.pump.addBolus(units: 2.5, endedAt: app.pump.time - .minutes(5))
+
+        try await app.startBolus(units: 1)
+        try await app.finishBolus(units: 1)
+        await app.sync()
+
+        #expect(app.storedBoluses == [1, 2.5])
+    }
+
+    @Test func eventsAfterTheClockIsPutBack() async throws {
+        let app = TestApp()
+        try await app.startBolus(units: 1)
+        try await app.finishBolus(units: 1)
+        await app.sync()
+
+        app.pump.clockOffset -= .minutes(20)
+        app.pump.addBolus(units: 2.5, endedAt: app.pump.time)
+        await app.sync()
+
+        #expect(app.storedBoluses == [1, 2.5])
+    }
+
+    // MARK: - When the history is read
+
+    /// A pump bolus reaches the app with the command itself, not at a later sync
+    @Test func historyIsReadAfterCommandWithoutSync() async throws {
+        let app = TestApp()
+        app.pump.addBolus(units: 2.5, endedAt: app.pump.time - .minutes(5))
+
+        try await app.suspend()
+        await app.waitForHistory()
+
+        #expect(app.storedBoluses == [2.5])
+    }
+
+    /// Any other command would delay the bolus, or miss the end of a small one
+    @Test func bolusIsTheOnlyCommandWhenItStarts() async throws {
+        let app = TestApp()
+
+        try await app.startBolus(units: 1)
+
+        #expect(app.pump.commands == ["Bolus_Start"])
+    }
+
+    /// The app only finds out about the clock of the pump when the bolus is done
+    @Test(arguments: [-15, 15]) func appBolusIsStoredOnceWithAnotherClock(minutes: Int) async throws {
+        let app = TestApp()
+        app.pump.clockOffset = .minutes(Double(minutes))
+
+        try await app.startBolus(units: 1)
+        try await app.finishBolus(units: 1)
+        await app.sync()
+
+        #expect(app.storedBoluses == [1])
+    }
+
+    @Test func historyIsReadAgainSoonAfterFailedRead() async throws {
+        let app = TestApp()
+
+        app.pump.historyFailure = .requestTimeout
+        try await app.suspend()
+        await app.waitForHistory()
+        #expect(app.manager.isPumpDataFresh == false)
+
+        app.pump.historyFailure = nil
+        await app.sync()
+        #expect(app.manager.isPumpDataFresh)
+    }
+
     // MARK: - The same amount from the app and the pump
 
     @Test func sameAmountInTheSameMinute() async throws {
@@ -211,18 +307,36 @@ struct SkippedHistoryTests {
 
         #expect(app.storedBoluses == [1, 1])
     }
+
+    /// The history is read between the two, so the second record looks the same as one that was read before
+    @Test func sameAmountInTheSameMinuteAfterARead() async throws {
+        let app = TestApp()
+
+        try await app.startBolus(units: 1)
+        try await app.finishBolus(units: 1)
+        let date = try #require(app.lastRecordedDate)
+        await app.sync()
+        app.pump.addBolus(units: 1, endedAt: date)
+        await app.sync()
+
+        #expect(app.storedBoluses == [1, 1])
+    }
 }
 
 /// A pump manager that is connected to a fake pump, and an app that stores its events.
 /// The last sync was ten minutes ago
 private final class TestApp: @unchecked Sendable {
-    let pump = FakePump()
+    let pump: FakePump
     let manager: DanaKitPumpManager
-    private let store = FakeEventStore()
+    private let store: FakeEventStore
     private let queue = DispatchQueue(label: "SkippedHistoryTests")
     private let lastSync: Date
 
+    private(set) var lastRecordedDate: Date?
+
     init(isSuspended: Bool = false) {
+        pump = FakePump()
+        store = FakeEventStore()
         lastSync = pump.time - .minutes(10)
 
         var state = DanaKitPumpManagerState()
@@ -235,9 +349,29 @@ private final class TestApp: @unchecked Sendable {
         }
 
         manager = DanaKitPumpManager(state: state)
+        connect()
+    }
+
+    /// Only the saved state is left after a restart
+    init(restarting app: TestApp) {
+        pump = app.pump
+        store = app.store
+        lastSync = app.lastSync
+        manager = DanaKitPumpManager(state: DanaKitPumpManagerState(rawValue: app.manager.rawState))
+        connect()
+    }
+
+    private func connect() {
         manager.bluetooth = pump
         manager.delegateQueue = queue
         manager.pumpManagerDelegate = store
+    }
+
+    /// The history is read on the same queue as the commands
+    func waitForHistory() async {
+        await withCheckedContinuation { continuation in
+            manager.pumpQueue.async { continuation.resume() }
+        }
     }
 
     /// The amounts of the stored boluses, from low to high
@@ -279,14 +413,15 @@ private final class TestApp: @unchecked Sendable {
     }
 
     func finishBolus(units: Double) async throws {
+        lastRecordedDate = pump.time
         pump.addBolus(units: units, endedAt: pump.time)
         manager.notifyBolusDone(deliveredUnits: units)
         try await waitForFinalBolus()
     }
 
-    func cancelBolus(deliveredUnits: Double) async throws {
+    func cancelBolus(deliveredUnits: Double, recordedUnits: Double? = nil) async throws {
         manager.notifyBolusDidUpdate(deliveredUnits: deliveredUnits)
-        pump.addBolus(units: deliveredUnits, endedAt: pump.time)
+        pump.addBolus(units: recordedUnits ?? deliveredUnits, endedAt: pump.time)
 
         try await run { completion in
             self.manager.cancelBolus { result in

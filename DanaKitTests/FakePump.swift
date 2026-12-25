@@ -30,6 +30,8 @@ final class FakePump: NSObject, BluetoothManager, @unchecked Sendable {
     private var _clockOffset: TimeInterval = 0
     private var _historyFailure: HistoryFailure?
     private var _leavingUploadModeFails = false
+    private var _commands: [String] = []
+    private var _timeZoneDifference = 0
 
     /// The difference with the clock of the phone. Increase it to let time pass on the pump
     var clockOffset: TimeInterval {
@@ -46,6 +48,17 @@ final class FakePump: NSObject, BluetoothManager, @unchecked Sendable {
     var leavingUploadModeFails: Bool {
         get { lock.withLock { _leavingUploadModeFails } }
         set { lock.withLock { _leavingUploadModeFails = newValue } }
+    }
+
+    /// The names of the commands the pump received
+    var commands: [String] {
+        lock.withLock { _commands }
+    }
+
+    /// How many hours the time zone of the pump is ahead of the phone
+    var timeZoneDifference: Int {
+        get { lock.withLock { _timeZoneDifference } }
+        set { lock.withLock { _timeZoneDifference = newValue } }
     }
 
     /// The time on the pump, which has whole seconds
@@ -82,6 +95,8 @@ final class FakePump: NSObject, BluetoothManager, @unchecked Sendable {
     // MARK: - Commands
 
     func writeMessage(_ packet: DanaKitBasePacket) throws -> (any DanaParsePacketProtocol) {
+        lock.withLock { _commands.append(packet.name) }
+
         switch packet {
         case is DanaGeneralSetHistoryUploadMode:
             let isTurnedOn = try packet.generate().first == 1
@@ -97,11 +112,15 @@ final class FakePump: NSObject, BluetoothManager, @unchecked Sendable {
             return try history(packet)
 
         case is DanaGeneralGetPumpTimeUtcWithTimezone:
-            let offset = TimeZone.current.secondsFromGMT() / 3600
+            let offset = TimeZone.current.secondsFromGMT() / 3600 + timeZoneDifference
             return DanaParsePacket(
                 success: true,
                 rawData: Data(),
-                data: PacketGeneralGetPumpTimeUtcWithTimezone(time: time, timezoneOffset: offset)
+                data: PacketGeneralGetPumpTimeUtcWithTimezone(
+                    time: time + .hours(Double(timeZoneDifference)),
+                    date: time,
+                    timezoneOffset: offset
+                )
             )
 
         case is DanaBasalSetSuspendOn:

@@ -20,8 +20,13 @@ struct HistorySyncTests {
         return pumpManager
     }
 
-    @Test func suspendAndResumeInOneSyncKeepPumpDates() {
-        let events = makePumpManager(history: [suspendRecord, resumeRecord]).syncHistory()
+    /// All events in the history, also those that were read before
+    private func readAllEvents(_ pumpManager: DanaKitPumpManager) throws -> [NewPumpEvent] {
+        pumpManager.pumpEvents(from: try pumpManager.fetchHistory(from: Date(timeIntervalSince1970: 1_701_734_400)))
+    }
+
+    @Test func suspendAndResumeInOneSyncKeepPumpDates() throws {
+        let events = try readAllEvents(makePumpManager(history: [suspendRecord, resumeRecord]))
 
         #expect(events.map(\.type) == [.suspend, .resume])
         #expect(events.map(\.date) == [suspendDate, resumeDate])
@@ -31,24 +36,24 @@ struct HistorySyncTests {
     @Test func readingTheSameHistoryAgainGivesTheSameEvents() async throws {
         let pumpManager = makePumpManager(history: [suspendRecord, resumeRecord])
 
-        let first = pumpManager.syncHistory()
+        let first = try readAllEvents(pumpManager)
         // The raw value holds whole seconds, so a date taken from the clock shows up after more than one
         try await Task.sleep(for: .seconds(1.1))
-        let second = pumpManager.syncHistory()
+        let second = try readAllEvents(pumpManager)
 
         #expect(first.count == 2)
         #expect(Set(first.map(\.raw)).count == 2)
         #expect(first.map(\.raw) == second.map(\.raw))
     }
 
-    @Test func primeAndRefillEventsHaveTheirOwnRawValue() {
+    @Test func primeAndRefillEventsHaveTheirOwnRawValue() throws {
         // Records as a Dana-i sends them, with other dates and amounts. The prime of the tube has to be ignored
         let cannulaPrimeRecord = Data([0xB2, 0x1F, 0x04, 23, 12, 5, 11, 5, 37, 0x43, 0x00, 0x1E])
         let tubePrimeRecord = Data([0xB2, 0x1F, 0x04, 23, 12, 5, 11, 5, 32, 0x50, 0x03, 0xB6])
         let refillRecord = Data([0xB2, 0x1F, 0x05, 23, 12, 5, 11, 3, 24, 0x52, 0x61, 0xA8])
         let pumpManager = makePumpManager(history: [cannulaPrimeRecord, tubePrimeRecord, refillRecord])
 
-        let events = pumpManager.syncHistory()
+        let events = try readAllEvents(pumpManager)
 
         #expect(events.map(\.type) == [
             .replaceComponent(componentType: .infusionSet),
@@ -57,7 +62,7 @@ struct HistorySyncTests {
             .replaceComponent(componentType: .reservoir)
         ])
         #expect(Set(events.map(\.raw)).count == 4)
-        #expect(events.map(\.raw) == pumpManager.syncHistory().map(\.raw))
+        #expect(try readAllEvents(pumpManager).map(\.raw) == events.map(\.raw))
     }
 }
 

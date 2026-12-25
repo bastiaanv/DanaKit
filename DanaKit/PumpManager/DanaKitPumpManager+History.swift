@@ -14,7 +14,8 @@ extension DanaKitPumpManager {
                 switch result {
                 case .success:
                     self.syncUserOptions()
-                    var events = self.syncHistory()
+                    let newEvents = self.readHistory()
+                    var events = newEvents ?? []
 
                     if let tempBasalEvent = self.getTempBasalEvent() {
                         events.append(contentsOf: tempBasalEvent)
@@ -26,7 +27,8 @@ extension DanaKitPumpManager {
                         ))
                     }
 
-                    if self.shouldSyncTime() {
+                    // Keep the clock as it is until the history is read, so the dates still match
+                    if newEvents != nil, self.shouldSyncTime() {
                         self.syncTime()
                     }
 
@@ -36,7 +38,6 @@ extension DanaKitPumpManager {
                         self.state.pumpTime = pumpTime
                     }
 
-                    self.state.lastStatusPumpDateTime = pumpTime ?? Date.now
                     self.state.lastStatusDate = Date.now
                     self.disconnect()
 
@@ -137,7 +138,13 @@ extension DanaKitPumpManager {
         }
     }
 
+    /// The time as shown on the pump
     func fetchPumpTime() -> Date? {
+        fetchPumpClock()?.time
+    }
+
+    /// The time as shown on the pump, and the same moment in the clock that the pump uses for its history
+    func fetchPumpClock() -> (time: Date, date: Date)? {
         do {
             let timePacket: DanaKitBasePacket = state
                 .usingUtc ? DanaGeneralGetPumpTimeUtcWithTimezone() : DanaGeneralGetPumpTime()
@@ -148,168 +155,241 @@ extension DanaKitPumpManager {
                 return nil
             }
 
+            let clock: (time: Date, date: Date)
             if let data = timeResult.data as? PacketGeneralGetPumpTimeUtcWithTimezone {
                 state.pumpTimeZone = TimeZone(secondsFromGMT: data.timezoneOffset * 3600)
-            }
-
-            let date = state.usingUtc ? (timeResult.data as? PacketGeneralGetPumpTimeUtcWithTimezone)?
-                .time : (timeResult.data as? PacketGeneralGetPumpTime)?.time
-            guard let date = date else {
+                clock = (data.time, data.date)
+            } else if let data = timeResult.data as? PacketGeneralGetPumpTime {
+                clock = (data.time, data.time)
+            } else {
                 return nil
             }
 
-            return date
+            state.pumpClockOffset = clock.date.timeIntervalSinceNow
+            return clock
         } catch {
             log.error("Failed to sync time: \(error.localizedDescription)")
             return nil
         }
     }
 
-    func syncHistory() -> [NewPumpEvent] {
-        var hasHistoryModeBeenActivate = false
-        do {
-            let activateHistoryModePacket =
-                DanaGeneralSetHistoryUploadMode(options: PacketGeneralSetHistoryUploadMode(mode: 1))
-            let activateHistoryModeResult = try bluetooth.writeMessage(activateHistoryModePacket)
-            guard activateHistoryModeResult.success else {
-                return []
+    /// For when the pump does not answer a request for its time
+    var estimatedPumpDate: Date {
+        Date.now + state.pumpClockOffset
+    }
+
+    /// Reads the history since the last read and reports it. Used after a command, when the app already knows
+    /// about the command itself. Commands that are given in the meantime wait until this is done
+    func readHistoryAfterCommand() {
+        pumpQueue.async {
+            guard self.state.bolusState == .noBolus else {
+                // A new bolus was given first and needs the connection. The history is read when it is done
+                self.state.historyTracker.needsRead = true
+                return
             }
 
-            hasHistoryModeBeenActivate = true
-
-            let fetchHistoryPacket =
-                DanaHistoryAll(options: PacketHistoryBase(from: state.lastStatusPumpDateTime, usingUtc: state.usingUtc))
-            let fetchHistoryResult = try bluetooth.writeMessage(fetchHistoryPacket)
-            guard fetchHistoryResult.success else {
-                return []
-            }
-
-            let deactivateHistoryModePacket =
-                DanaGeneralSetHistoryUploadMode(options: PacketGeneralSetHistoryUploadMode(mode: 0))
-            _ = try bluetooth.writeMessage(deactivateHistoryModePacket)
-
-            guard let list = fetchHistoryResult.data as? [HistoryItem] else {
-                return []
-            }
-
-            var events: [NewPumpEvent] = []
-            for item in list {
-                switch item.code {
-                case HistoryCode.RECORD_TYPE_ALARM:
-                    events.append(NewPumpEvent(
-                        date: item.timestamp,
-                        dose: nil,
-                        raw: item.raw,
-                        title: "Alarm: \(fetchHistoryPacket.getAlarmMessage(param8: item.alarm))",
-                        type: .alarm,
-                        alarmType: PumpAlarmType.fromParam8(item.alarm)
-                    ))
-
-                case HistoryCode.RECORD_TYPE_BOLUS:
-                    if state.isBolusSyncDisabled {
-                        break
+            if let events = self.readHistory(), !events.isEmpty {
+                self.pumpDelegate.notify { delegate in
+                    guard let delegate = delegate else {
+                        self.log.error("Pump history could not be reported -> Missing delegate")
+                        return
                     }
 
-                    // Otherwise it's a bolus the user made directly on the pump.
-                    events.append(NewPumpEvent.bolus(
-                        dose: DoseEntry.bolus(
-                            units: item.value!,
-                            deliveredUnits: item.value!,
-                            duration: item.durationInMin! * 60,
-                            activationType: .manualNoRecommendation,
-                            insulinType: state.insulinType,
-                            startDate: item.bolusStartDate,
-                            wasProgrammedByPumpUI: true
-                        ),
-                        date: item.timestamp
-                    ))
-
-                case HistoryCode.RECORD_TYPE_SUSPEND:
-                    if item.value! == 1 {
-                        events.append(NewPumpEvent.suspend(
-                            dose: DoseEntry.suspend(suspendDate: item.timestamp),
-                            date: item.timestamp
-                        ))
-                    } else {
-                        events.append(NewPumpEvent.resume(
-                            dose: DoseEntry.resume(insulinType: state.insulinType, resumeDate: item.timestamp),
-                            date: item.timestamp
-                        ))
+                    delegate.pumpManager(
+                        self,
+                        hasNewPumpEvents: events,
+                        lastReconciliation: self.state.lastStatusDate,
+                        replacePendingEvents: false,
+                    ) { error in
+                        if let error = error {
+                            self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
+                        }
                     }
-
-                case HistoryCode.RECORD_TYPE_PRIME:
-                    guard let value = item.value, value < 1 else {
-                        // This is a tube refill, not a canulla refill
-                        break
-                    }
-
-                    if state.cannulaDate == nil {
-                        state.cannulaDate = item.timestamp
-                    } else if let cannulaDate = state.cannulaDate, item.timestamp > cannulaDate {
-                        state.cannulaDate = item.timestamp
-                    }
-
-                    events.append(NewPumpEvent(
-                        date: item.timestamp,
-                        dose: nil,
-                        raw: item.raw,
-                        title: "Prime \(value)U",
-                        type: .replaceComponent(componentType: .infusionSet),
-                        alarmType: nil
-                    ))
-                    events.append(NewPumpEvent(
-                        date: item.timestamp,
-                        dose: nil,
-                        // LoopKit sees events with the same raw value as duplicates, so this one needs its own
-                        raw: item.raw + Data("prime".utf8),
-                        title: "Prime \(value)U",
-                        type: .prime,
-                        alarmType: nil
-                    ))
-
-                case HistoryCode.RECORD_TYPE_REFILL:
-                    if state.reservoirDate == nil {
-                        state.reservoirDate = item.timestamp
-                    } else if let reservoirDate = state.reservoirDate, item.timestamp > reservoirDate {
-                        state.reservoirDate = item.timestamp
-                    }
-
-                    events.append(NewPumpEvent(
-                        date: item.timestamp,
-                        dose: nil,
-                        raw: item.raw,
-                        title: "Rewind \(item.value ?? 0)U",
-                        type: .rewind,
-                        alarmType: nil
-                    ))
-                    events.append(NewPumpEvent(
-                        date: item.timestamp,
-                        dose: nil,
-                        // LoopKit sees events with the same raw value as duplicates, so this one needs its own
-                        raw: item.raw + Data("reservoir".utf8),
-                        title: "Rewind \(item.value ?? 0)U",
-                        type: .replaceComponent(componentType: .reservoir),
-                        alarmType: nil
-                    ))
-
-                default:
-                    break
                 }
             }
 
-            return events
+            self.notifyStateDidChange()
 
-        } catch {
-            log.error("Failed to sync history. Error: \(error.localizedDescription)")
-            if hasHistoryModeBeenActivate {
-                do {
-                    let deactivateHistoryModePacket =
-                        DanaGeneralSetHistoryUploadMode(options: PacketGeneralSetHistoryUploadMode(mode: 0))
-                    _ = try bluetooth.writeMessage(deactivateHistoryModePacket)
-                } catch {}
+            // A new bolus needs the connection
+            if self.state.bolusState == .noBolus {
+                self.disconnect()
             }
-            return []
         }
+    }
+
+    /// Returns the events the app does not know about yet, or nil when the history could not be read.
+    /// The date of the last read only changes when the read succeeded, so nothing is skipped
+    func readHistory() -> [NewPumpEvent]? {
+        historyLock.lock()
+        defer { historyLock.unlock() }
+
+        // Events during the read can be missing from it. So use the time from before the read
+        let pumpDate = fetchPumpClock()?.date
+
+        guard !state.historyTracker.isBolusRunning(at: pumpDate ?? estimatedPumpDate) else {
+            log.info("Skip reading history. Reason: bolus is running")
+            state.historyTracker.needsRead = true
+            return nil
+        }
+        state.historyTracker.bolusLost()
+
+        let startDate = state.historyTracker.startDate(lastRead: state.lastStatusPumpDateTime, pumpTime: pumpDate)
+        let items: [HistoryItem]
+        do {
+            items = try fetchHistory(from: startDate)
+        } catch {
+            log.error("Failed to read history. Error: \(error.localizedDescription)")
+            logDeviceCommunication("Failed to read history: \(error.localizedDescription)", type: .error)
+            state.historyTracker.needsRead = true
+            return nil
+        }
+
+        if let pumpDate {
+            state.lastStatusPumpDateTime = pumpDate
+        }
+        let newItems = state.historyTracker.newItems(in: items, lastRead: state.lastStatusPumpDateTime)
+        state.historyTracker.needsRead = false
+
+        return pumpEvents(from: newItems)
+    }
+
+    func fetchHistory(from startDate: Date) throws -> [HistoryItem] {
+        let activateResult = try bluetooth.writeMessage(
+            DanaGeneralSetHistoryUploadMode(options: PacketGeneralSetHistoryUploadMode(mode: 1))
+        )
+        guard activateResult.success else {
+            throw NSError(domain: "Pump rejected history upload mode", code: 0, userInfo: nil)
+        }
+
+        defer {
+            do {
+                _ = try bluetooth.writeMessage(
+                    DanaGeneralSetHistoryUploadMode(options: PacketGeneralSetHistoryUploadMode(mode: 0))
+                )
+            } catch {
+                // The history itself was received, so this is no reason to drop it
+                log.error("Failed to turn off history upload mode. Error: \(error.localizedDescription)")
+            }
+        }
+
+        let result = try bluetooth.writeMessage(
+            DanaHistoryAll(options: PacketHistoryBase(from: startDate, usingUtc: state.usingUtc))
+        )
+        guard result.success, let items = result.data as? [HistoryItem] else {
+            throw NSError(domain: "Pump rejected history request", code: 0, userInfo: nil)
+        }
+
+        return items
+    }
+
+    func pumpEvents(from items: [HistoryItem]) -> [NewPumpEvent] {
+        let alarmPacket = HistoryPacket(options: PacketHistoryBase(from: nil, usingUtc: state.usingUtc))
+        var events: [NewPumpEvent] = []
+        for item in items {
+            switch item.code {
+            case HistoryCode.RECORD_TYPE_ALARM:
+                events.append(NewPumpEvent(
+                    date: item.timestamp,
+                    dose: nil,
+                    raw: item.raw,
+                    title: "Alarm: \(alarmPacket.getAlarmMessage(param8: item.alarm))",
+                    type: .alarm,
+                    alarmType: PumpAlarmType.fromParam8(item.alarm)
+                ))
+
+            case HistoryCode.RECORD_TYPE_BOLUS:
+                if state.isBolusSyncDisabled {
+                    break
+                }
+
+                // Otherwise it's a bolus the user made directly on the pump.
+                events.append(NewPumpEvent.bolus(
+                    dose: DoseEntry.bolus(
+                        units: item.value!,
+                        deliveredUnits: item.value!,
+                        duration: item.durationInMin! * 60,
+                        activationType: .manualNoRecommendation,
+                        insulinType: state.insulinType,
+                        startDate: item.bolusStartDate,
+                        wasProgrammedByPumpUI: true
+                    ),
+                    date: item.timestamp
+                ))
+
+            case HistoryCode.RECORD_TYPE_SUSPEND:
+                if item.value! == 1 {
+                    events.append(NewPumpEvent.suspend(
+                        dose: DoseEntry.suspend(suspendDate: item.timestamp),
+                        date: item.timestamp
+                    ))
+                } else {
+                    events.append(NewPumpEvent.resume(
+                        dose: DoseEntry.resume(insulinType: state.insulinType, resumeDate: item.timestamp),
+                        date: item.timestamp
+                    ))
+                }
+
+            case HistoryCode.RECORD_TYPE_PRIME:
+                guard let value = item.value, value < 1 else {
+                    // This is a tube refill, not a canulla refill
+                    break
+                }
+
+                if state.cannulaDate == nil {
+                    state.cannulaDate = item.timestamp
+                } else if let cannulaDate = state.cannulaDate, item.timestamp > cannulaDate {
+                    state.cannulaDate = item.timestamp
+                }
+
+                events.append(NewPumpEvent(
+                    date: item.timestamp,
+                    dose: nil,
+                    raw: item.raw,
+                    title: "Prime \(value)U",
+                    type: .replaceComponent(componentType: .infusionSet),
+                    alarmType: nil
+                ))
+                events.append(NewPumpEvent(
+                    date: item.timestamp,
+                    dose: nil,
+                    // LoopKit sees events with the same raw value as duplicates, so this one needs its own
+                    raw: item.raw + Data("prime".utf8),
+                    title: "Prime \(value)U",
+                    type: .prime,
+                    alarmType: nil
+                ))
+
+            case HistoryCode.RECORD_TYPE_REFILL:
+                if state.reservoirDate == nil {
+                    state.reservoirDate = item.timestamp
+                } else if let reservoirDate = state.reservoirDate, item.timestamp > reservoirDate {
+                    state.reservoirDate = item.timestamp
+                }
+
+                events.append(NewPumpEvent(
+                    date: item.timestamp,
+                    dose: nil,
+                    raw: item.raw,
+                    title: "Rewind \(item.value ?? 0)U",
+                    type: .rewind,
+                    alarmType: nil
+                ))
+                events.append(NewPumpEvent(
+                    date: item.timestamp,
+                    dose: nil,
+                    // LoopKit sees events with the same raw value as duplicates, so this one needs its own
+                    raw: item.raw + Data("reservoir".utf8),
+                    title: "Rewind \(item.value ?? 0)U",
+                    type: .replaceComponent(componentType: .reservoir),
+                    alarmType: nil
+                ))
+
+            default:
+                break
+            }
+        }
+
+        return events
     }
 
     func getTempBasalEvent(endDate: Date? = nil) -> [NewPumpEvent]? {

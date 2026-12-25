@@ -109,6 +109,13 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         } else {
             bolusDose = nil
         }
+
+        pumpClockOffset = rawValue["pumpClockOffset"] as? TimeInterval ?? 0
+        if let rawHistoryTracker = rawValue["historyTracker"] as? Data,
+           let historyTracker = try? JSONDecoder().decode(PumpHistoryTracker.self, from: rawHistoryTracker)
+        {
+            self.historyTracker = historyTracker
+        }
     }
 
     public init(basalSchedule: [Double]? = nil) {
@@ -209,13 +216,20 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         value["batteryAge"] = batteryAge
         value["pumpTimeZone"] = pumpTimeZone?.secondsFromGMT()
         value["bolusDose"] = bolusDose?.rawValue
+        value["pumpClockOffset"] = pumpClockOffset
+        value["historyTracker"] = try? JSONEncoder().encode(historyTracker)
 
         return value
     }
 
     /// The last moment this state has been updated (only for relavant values like isConnected or reservoirLevel)
     public var lastStatusDate = Date().addingTimeInterval(.hours(-8))
+    /// The pump's history has been read up to this moment, in the clock of the pump.
+    /// Only change this after the history was read, otherwise events on the pump are skipped
     public var lastStatusPumpDateTime: Date
+    var historyTracker = PumpHistoryTracker()
+    /// How far the clock of the pump is ahead of the phone
+    var pumpClockOffset: TimeInterval = 0
 
     public var isOnBoarded = false
 
