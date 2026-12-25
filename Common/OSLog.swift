@@ -1,11 +1,9 @@
-import Combine
+import Foundation
 import LoopKit
 import OSLog
 
 class DanaLogger {
     private let logger: Logger
-    private let writer = DanaLogWriter.shared
-    public static var pumpManager: DanaKitPumpManager?
 
     init(category: String) {
         logger = Logger(subsystem: "com.randallknutson.DanaKit", category: category)
@@ -20,8 +18,7 @@ class DanaLogger {
     ) {
         let message = "\(file.file) - \(function)#\(line): \(msg)"
         logger.debug("\(message, privacy: .public)")
-        writeToFile(message, .debug)
-        writeToPumpManager(message, .debug, type: type)
+        DanaHostLog.shared.write("[DEBUG] \(message)", type: type)
     }
 
     public func info(
@@ -33,8 +30,7 @@ class DanaLogger {
     ) {
         let message = "\(file.file) - \(function)#\(line): \(msg)"
         logger.info("\(message, privacy: .public)")
-        writeToFile(message, .info)
-        writeToPumpManager(message, .info, type: type)
+        DanaHostLog.shared.write("[INFO] \(message)", type: type)
     }
 
     public func warning(
@@ -46,8 +42,7 @@ class DanaLogger {
     ) {
         let message = "\(file.file) - \(function)#\(line): \(msg)"
         logger.warning("\(message, privacy: .public)")
-        writeToFile(message, .notice)
-        writeToPumpManager(message, .notice, type: type)
+        DanaHostLog.shared.write("[WARNING] \(message)", type: type)
     }
 
     public func error(
@@ -55,160 +50,55 @@ class DanaLogger {
         file: String = #file,
         _ function: String = #function,
         _ line: Int = #line,
-        type: DeviceLogEntryType = .delegate
+        type: DeviceLogEntryType = .error
     ) {
         let message = "\(file.file) - \(function)#\(line): \(msg)"
         logger.error("\(message, privacy: .public)")
-        writeToFile(message, .error)
-        writeToPumpManager(message, .error, type: type)
-    }
-
-    func getDebugLogs() -> [URL] {
-        writer.debugLogs()
-    }
-
-    private func writeToFile(_ msg: String, _ type: OSLogEntryLog.Level) {
-        writer.append(msg, level: getLevel(type))
-    }
-
-    private func writeToPumpManager(_ msg: String, _ level: OSLogEntryLog.Level, type: DeviceLogEntryType) {
-        guard let pumpManager = Self.pumpManager else {
-            return
-        }
-
-        pumpManager.pumpDelegate.notify { delegate in
-            guard let delegate else {
-                return
-            }
-
-            delegate.deviceManager(
-                pumpManager,
-                logEventForDeviceIdentifier: pumpManager.state.deviceName,
-                type: type,
-                message: "[\(self.getLevel(level))] \(msg)",
-            ) { _ in }
-        }
-    }
-
-    private func getLevel(_ type: OSLogEntryLog.Level) -> String {
-        switch type {
-        case .info:
-            return "INFO"
-        case .notice:
-            return "WARNING"
-        case .error:
-            return "ERROR"
-        case .fault:
-            return "FAULT"
-        case .debug:
-            return "DEBUG"
-        default:
-            return "UNKNOWN"
-        }
+        DanaHostLog.shared.write("[ERROR] \(message)", type: type)
     }
 }
 
-private final class DanaLogWriter {
-    static let shared = DanaLogWriter()
+/// Hands every log line to the device log of the host (e.g. Trio), so it ends up in the host's own log export.
+/// The pump manager attaches itself when the host sets its delegate. Lines logged before that only go to OSLog
+final class DanaHostLog {
+    static let shared = DanaHostLog()
 
-    private let queue = DispatchQueue(label: "com.DanaKit.logWriter", qos: .utility)
-    private let fileManager = FileManager.default
-    private let dateFormatter: DateFormatter
+    typealias Sink = (_ message: String, _ type: DeviceLogEntryType) -> Void
 
-    private let logDir: URL
-    private let logFile: URL
-    private let logFilePrev: URL
+    private let lock = NSLock()
+    private weak var owner: AnyObject?
+    private var sink: Sink?
 
-    /// Only accessed from `queue`
-    private var fileHandle: FileHandle?
-    private var fileCreatedAt: Date?
+    /// Sends the lines to `sink`, until `owner` is detached, replaced or gone.
+    /// The sink must not read the state of the pump manager: a line can be logged while that state is being changed
+    func attach(owner: AnyObject, sink: @escaping Sink) {
+        lock.lock()
+        defer { lock.unlock() }
 
-    private init() {
-        let documentsDirectory = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        logDir = documentsDirectory.appendingPathComponent("danakit")
-        logFile = logDir.appendingPathComponent("dana_log.txt")
-        logFilePrev = logDir.appendingPathComponent("dana_log_prev.txt")
-
-        dateFormatter = DateFormatter()
-        dateFormatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ssZ"
+        self.owner = owner
+        self.sink = sink
     }
 
-    /// Queues the entry to be appended to the log file. The timestamp is taken here, so it reflects
-    /// when the event happened instead of when it got written
-    func append(_ msg: String, level: String) {
-        let timestamp = Date()
+    /// Does nothing when another owner has been attached in the meantime
+    func detach(owner: AnyObject) {
+        lock.lock()
+        defer { lock.unlock() }
 
-        queue.async {
-            guard let fileHandle = self.openLogFile() else {
-                return
-            }
-
-            let logEntry = "[\(self.dateFormatter.string(from: timestamp)) \(level)] \(msg)\n"
-            guard let data = logEntry.data(using: .utf8) else {
-                return
-            }
-
-            fileHandle.seekToEndOfFile()
-            fileHandle.write(data)
+        guard self.owner === owner else {
+            return
         }
+
+        self.owner = nil
+        sink = nil
     }
 
-    func debugLogs() -> [URL] {
-        // Make sure everything which has been logged so far is on disk before it gets shared
-        queue.sync {
-            try? self.fileHandle?.synchronize()
-        }
+    func write(_ message: String, type: DeviceLogEntryType) {
+        lock.lock()
+        let sink = owner == nil ? nil : self.sink
+        lock.unlock()
 
-        var items: [URL] = []
-
-        if fileManager.fileExists(atPath: logFile.path) {
-            items.append(logFile)
-        }
-
-        if fileManager.fileExists(atPath: logFilePrev.path) {
-            items.append(logFilePrev)
-        }
-
-        return items
-    }
-
-    /// Returns the handle to write to, rotating the log file when it is from a previous day
-    private func openLogFile() -> FileHandle? {
-        let startOfDay = Calendar.current.startOfDay(for: Date())
-
-        if let fileHandle = fileHandle, let fileCreatedAt = fileCreatedAt, fileCreatedAt >= startOfDay {
-            return fileHandle
-        }
-
-        try? fileHandle?.close()
-        fileHandle = nil
-        fileCreatedAt = nil
-
-        if !fileManager.fileExists(atPath: logDir.path) {
-            try? fileManager.createDirectory(at: logDir, withIntermediateDirectories: false, attributes: nil)
-        }
-
-        let createdAt = (try? fileManager.attributesOfItem(atPath: logFile.path))?[.creationDate] as? Date
-        if createdAt == nil {
-            createFile(at: startOfDay)
-        } else if createdAt! < startOfDay {
-            try? fileManager.removeItem(at: logFilePrev)
-            try? fileManager.moveItem(at: logFile, to: logFilePrev)
-            createFile(at: startOfDay)
-        }
-
-        guard let fileHandle = try? FileHandle(forWritingTo: logFile) else {
-            return nil
-        }
-
-        self.fileHandle = fileHandle
-        fileCreatedAt = max(createdAt ?? startOfDay, startOfDay)
-
-        return fileHandle
-    }
-
-    private func createFile(at date: Date) {
-        fileManager.createFile(atPath: logFile.path, contents: nil, attributes: [.creationDate: date])
+        // Outside of the lock, since the host is allowed to log or to replace the pump manager
+        sink?(message, type)
     }
 }
 

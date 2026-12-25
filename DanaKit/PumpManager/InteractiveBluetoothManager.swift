@@ -71,8 +71,7 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
         // Device still has an active connection with pump and is probably busy with something
         if isConnected {
             if isBusy {
-                log.error("Failed to connect: Already connected")
-                pumpManager?.logDeviceCommunication("Dana - Failed to connect: Already connected", type: .connection)
+                log.error("Failed to connect: Already connected", type: .connection)
                 callback(.alreadyConnectedAndBusy)
                 return
             }
@@ -92,25 +91,18 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
                 }
 
                 if case .success = result {
-                    self.pumpManager?.logDeviceCommunication("Dana - Connected", type: .connection)
                     connectionCallback(result)
 
                 } else if case let .failure(err) = result {
-                    self.log.error("Failed to connect: " + err.localizedDescription)
-                    self.pumpManager?.logDeviceCommunication(
-                        "Dana - Failed to connect: " + err.localizedDescription,
-                        type: .connection
-                    )
+                    self.log.error("Failed to connect: " + err.localizedDescription, type: .connection)
                     connectionCallback(result)
 
                 } else if case .requestedPincode = result {
-                    self.log.error("Failed to connect: Requested pincode")
-                    self.pumpManager?.logDeviceCommunication("Dana - Requested pincode", type: .connection)
+                    self.log.error("Failed to connect: Requested pincode", type: .connection)
                     connectionCallback(result)
 
                 } else if case .invalidBle5Keys = result {
-                    self.log.error("Failed to connect: Invalid ble 5 keys")
-                    self.pumpManager?.logDeviceCommunication("Dana - Invalid ble 5 keys", type: .connection)
+                    self.log.error("Failed to connect: Invalid ble 5 keys", type: .connection)
                     connectionCallback(result)
                 }
             }
@@ -126,33 +118,25 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
                 }
 
                 if case .success = result {
-                    self.pumpManager?.logDeviceCommunication("Dana - Connected", type: .connection)
                     connectionCallback(result)
 
                 } else if case let .failure(err) = result {
-                    self.log.error("Failed to connect: " + err.localizedDescription)
-                    self.pumpManager?.logDeviceCommunication(
-                        "Dana - Failed to connect: " + err.localizedDescription,
-                        type: .connection
-                    )
+                    self.log.error("Failed to connect: " + err.localizedDescription, type: .connection)
                     connectionCallback(result)
 
                 } else if case .requestedPincode = result {
-                    self.log.error("Failed to connect: Requested pincode")
-                    self.pumpManager?.logDeviceCommunication("Dana - Requested pincode", type: .connection)
+                    self.log.error("Failed to connect: Requested pincode", type: .connection)
                     connectionCallback(result)
 
                 } else if case .invalidBle5Keys = result {
-                    self.log.error("Failed to connect: Invalid ble 5 keys")
-                    self.pumpManager?.logDeviceCommunication("Dana - Invalid ble 5 keys", type: .connection)
+                    self.log.error("Failed to connect: Invalid ble 5 keys", type: .connection)
                     connectionCallback(result)
                 }
             }
 
         } else {
             // Should never reach, but is only possible if device is not onboard (we have no ble identifier to connect to)
-            log.error("Pump is not onboarded")
-            pumpManager?.logDeviceCommunication("Dana - Pump is not onboarded", type: .connection)
+            log.error("Pump is not onboarded", type: .connection)
             callback(.failure(NSError(domain: "Pump is not onboarded", code: -1)))
         }
     }
@@ -165,8 +149,7 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
                 return
             }
 
-            pumpManager?.logDeviceCommunication("Dana - Failed to connect: Timeout reached...", type: .connection)
-            self.log.error("Failed to connect: Timeout reached...")
+            self.log.error("Failed to connect: Timeout reached...", type: .connection)
 
             connectionCallback(.timeout)
         }
@@ -189,7 +172,7 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
     func disconnect(_ peripheral: CBPeripheral, force _: Bool) {
         autoConnectUUID = nil
 
-        pumpManager?.logDeviceCommunication("Dana - Disconnected", type: .connection)
+        log.info("Disconnecting from pump", type: .connection)
         manager.cancelPeripheralConnection(peripheral)
     }
 

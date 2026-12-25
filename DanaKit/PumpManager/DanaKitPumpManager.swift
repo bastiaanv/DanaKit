@@ -13,7 +13,16 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     private(set) var bluetooth: BluetoothManager
 
     private var oldState: DanaKitPumpManagerState
-    public var state: DanaKitPumpManagerState
+    public var state: DanaKitPumpManagerState {
+        didSet {
+            logDeviceIdentifier = state.deviceName
+        }
+    }
+
+    /// Copy of the device name for the log lines sent to the host. Those must not read `state`,
+    /// since a line can be logged while the state is being changed
+    @Locked private var logDeviceIdentifier: String?
+
     public var rawState: PumpManager.RawStateValue {
         state.rawValue
     }
@@ -36,14 +45,11 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
 
     init(state: DanaKitPumpManagerState, dateGenerator _: @escaping () -> Date = Date.init) {
         self.state = state
+        _logDeviceIdentifier = Locked(wrappedValue: state.deviceName)
         oldState = DanaKitPumpManagerState(rawValue: state.rawValue)
 
         bluetooth = self.state.isUsingContinuousMode ? ContinousBluetoothManager() : InteractiveBluetoothManager()
         bluetooth.pumpManager = self
-
-        DispatchQueue.main.async {
-            DanaLogger.pumpManager = self
-        }
 
         let nc = NotificationCenter.default
         nc.addObserver(
@@ -302,7 +308,39 @@ extension DanaKitPumpManager: PumpManager {
         }
         set {
             pumpDelegate.delegate = newValue
+
+            if newValue != nil {
+                attachHostLog()
+            } else {
+                DanaHostLog.shared.detach(owner: self)
+            }
         }
+    }
+
+    /// Sends every log line to the device log of the host
+    private func attachHostLog() {
+        DanaHostLog.shared.attach(owner: self) { [weak self] message, type in
+            guard let self else {
+                return
+            }
+
+            // Not dispatching here; if delegate queue is blocked, timestamps will be delayed
+            self.pumpManagerDelegate?.deviceManager(
+                self,
+                logEventForDeviceIdentifier: self.logDeviceIdentifier,
+                type: type,
+                message: message,
+                completion: nil
+            )
+        }
+
+        // The lines which follow are easier to read when it is known in which state the pump was
+        log.info("State snapshot: \(state.debugDescription)")
+    }
+
+    public func delete() async {
+        await pumpManagerDelegate?.pumpManagerWantsDeletion(self)
+        DanaHostLog.shared.detach(owner: self)
     }
 
     public var pumpRecordsBasalProfileStartEvents: Bool {
@@ -402,8 +440,7 @@ extension DanaKitPumpManager: PumpManager {
 
         pumpQueue.async {
             let duration = self.estimatedDuration(toBolus: units)
-            self.log.info("Enact bolus, units: \(units)U, duration: \(duration)sec")
-            self.logDeviceCommunication("Enact bolus, units: \(units)U, duration: \(duration)sec", type: .delegate)
+            self.log.info("Enact bolus, units: \(units)U, duration: \(duration)sec", type: .delegate)
 
             self.state.bolusState = .initiating
             self.notifyStateDidChange()
@@ -486,8 +523,7 @@ extension DanaKitPumpManager: PumpManager {
                             }
                         }
 
-                        self.log.info("Successfully started bolus!")
-                        self.logDeviceCommunication("Successfully started bolus!", type: .delegateResponse)
+                        self.log.info("Successfully started bolus!", type: .delegateResponse)
 
                         self.notifyStateDidChange()
                         completion(nil)
@@ -529,8 +565,7 @@ extension DanaKitPumpManager: PumpManager {
 
     public func cancelBolus(completion: @escaping (PumpManagerResult<DoseEntry?>) -> Void) {
         pumpQueue.async {
-            self.log.info("Cancelling bolus...")
-            self.logDeviceCommunication("Cancelling bolus...", type: .delegate)
+            self.log.info("Cancelling bolus...", type: .delegate)
 
             let oldBolusState = self.state.bolusState
             self.state.bolusState = .canceling
@@ -585,8 +620,7 @@ extension DanaKitPumpManager: PumpManager {
                 return
             }
 
-            log.info("Successfully cancelled bolus - \(doseEntry.deliveredUnits)U of \(doseEntry.value)U")
-            logDeviceCommunication(
+            log.info(
                 "Successfully cancelled bolus - \(doseEntry.deliveredUnits)U of \(doseEntry.value)U",
                 type: .delegateResponse
             )
@@ -637,11 +671,7 @@ extension DanaKitPumpManager: PumpManager {
         automatic: Bool,
         completion: @escaping (PumpManagerError?) -> Void
     ) {
-        log.info("Enact manual temp basal. Value: \(percentage)%, duration: \(duration) sec")
-        logDeviceCommunication(
-            "Enact temp basal. Value: \(percentage)%, duration: \(duration) sec",
-            type: .delegate
-        )
+        log.info("Enact manual temp basal. Value: \(percentage)%, duration: \(duration) sec", type: .delegate)
 
         _enactTempBasal(decisionId: nil, percentage: percentage, for: duration, automatic: automatic, completion: completion)
     }
@@ -652,11 +682,7 @@ extension DanaKitPumpManager: PumpManager {
         for duration: TimeInterval,
         completion: @escaping (PumpManagerError?) -> Void
     ) {
-        log.info("Enact temp basal. Value: \(unitsPerHour) U/hr, duration: \(duration) sec")
-        logDeviceCommunication(
-            "Enact temp basal. Value: \(unitsPerHour) U/hr, duration: \(duration) sec",
-            type: .delegate
-        )
+        log.info("Enact temp basal. Value: \(unitsPerHour) U/hr, duration: \(duration) sec", type: .delegate)
 
         guard let percentage = absoluteBasalRateToPercentage(
             absoluteValue: unitsPerHour,
@@ -794,8 +820,7 @@ extension DanaKitPumpManager: PumpManager {
                                 automatic: automatic
                             )
 
-                            self.log.info("Successfully cancelled temp basal")
-                            self.logDeviceCommunication("Successfully cancelled temp basal", type: .delegateResponse)
+                            self.log.info("Successfully cancelled temp basal", type: .delegateResponse)
                             completion(nil)
 
                         } else if duration == .minutes(15) {
@@ -827,8 +852,7 @@ extension DanaKitPumpManager: PumpManager {
                                 automatic: automatic
                             )
 
-                            self.log.info("Successfully started 15 min temp basal")
-                            self.logDeviceCommunication("Successfully started 15 min temp basal", type: .delegateResponse)
+                            self.log.info("Successfully started 15 min temp basal", type: .delegateResponse)
                             completion(nil)
 
                         } else if duration == .minutes(30) {
@@ -860,8 +884,7 @@ extension DanaKitPumpManager: PumpManager {
                                 automatic: automatic
                             )
 
-                            self.log.info("Successfully started 30 min temp basal")
-                            self.logDeviceCommunication("Successfully started 30 min temp basal", type: .delegateResponse)
+                            self.log.info("Successfully started 30 min temp basal", type: .delegateResponse)
 
                             completion(nil)
 
@@ -899,8 +922,7 @@ extension DanaKitPumpManager: PumpManager {
                             )
 
                             let log = "Successfully started \(durationInHours)h temp basal"
-                            self.log.info(log)
-                            self.logDeviceCommunication(log, type: .delegateResponse)
+                            self.log.info(log, type: .delegateResponse)
 
                             completion(nil)
                         }
@@ -994,8 +1016,7 @@ extension DanaKitPumpManager: PumpManager {
 
     public func suspendDelivery(completion: @escaping (Error?) -> Void) {
         pumpQueue.async {
-            self.log.info("Suspend delivery")
-            self.logDeviceCommunication("Suspend delivery", type: .delegate)
+            self.log.info("Suspend delivery", type: .delegate)
 
             self.bluetooth.ensureConnected { result in
                 switch result {
@@ -1066,8 +1087,7 @@ extension DanaKitPumpManager: PumpManager {
                             }
                         }
 
-                        self.log.info("Insulin delivery suspended!")
-                        self.logDeviceCommunication("Insulin delivery suspended!", type: .delegateResponse)
+                        self.log.info("Insulin delivery suspended!", type: .delegateResponse)
                         completion(nil)
                     } catch {
                         self.disconnect()
@@ -1086,8 +1106,7 @@ extension DanaKitPumpManager: PumpManager {
 
     public func resumeDelivery(completion: @escaping (Error?) -> Void) {
         pumpQueue.async {
-            self.log.info("Resume delivery")
-            self.logDeviceCommunication("Resume delivery", type: .delegate)
+            self.log.info("Resume delivery", type: .delegate)
 
             self.bluetooth.ensureConnected { result in
                 switch result {
@@ -1135,8 +1154,7 @@ extension DanaKitPumpManager: PumpManager {
                             }
                         }
 
-                        self.log.info("Insulin delivery resumed!")
-                        self.logDeviceCommunication("Insulin delivery resumed!", type: .delegateResponse)
+                        self.log.info("Insulin delivery resumed!", type: .delegateResponse)
                         completion(nil)
                     } catch {
                         self.disconnect()
@@ -1158,8 +1176,7 @@ extension DanaKitPumpManager: PumpManager {
         completion: @escaping (Result<BasalRateSchedule, Error>) -> Void
     ) {
         pumpQueue.async {
-            self.log.info("Syncing basal schedule...")
-            self.logDeviceCommunication("Syncing basal schedule...", type: .delegate)
+            self.log.info("Syncing basal schedule...", type: .delegate)
 
             self.bluetooth.ensureConnected { result in
                 switch result {
@@ -1201,8 +1218,7 @@ extension DanaKitPumpManager: PumpManager {
                         self.state.basalSchedule = basal
                         self.notifyStateDidChange()
 
-                        self.log.info("Basal schedule synced!")
-                        self.logDeviceCommunication("Basal schedule synced!", type: .delegateResponse)
+                        self.log.info("Basal schedule synced!", type: .delegateResponse)
                         completion(.success(schedule))
                     } catch {
                         self.disconnect()
@@ -1224,8 +1240,7 @@ extension DanaKitPumpManager: PumpManager {
 
     public func setUserSettings(data: PacketGeneralSetUserOption, completion: @escaping (Bool) -> Void) {
         pumpQueue.async {
-            self.log.info("Syncing user settings...")
-            self.logDeviceCommunication("Syncing user settings...", type: .delegate)
+            self.log.info("Syncing user settings...", type: .delegate)
 
             self.bluetooth.ensureConnected { [weak self] result in
                 guard let self else { return }
@@ -1242,8 +1257,7 @@ extension DanaKitPumpManager: PumpManager {
                             return
                         }
 
-                        self.log.info("User settings synced!")
-                        self.logDeviceCommunication("User settings synced!", type: .delegateResponse)
+                        self.log.info("User settings synced!", type: .delegateResponse)
                         completion(true)
                     } catch {
                         self.log.error("error caught \(error.localizedDescription)")
@@ -1262,8 +1276,7 @@ extension DanaKitPumpManager: PumpManager {
     public func syncDeliveryLimits(limits _: DeliveryLimits, completion: @escaping (Result<DeliveryLimits, Error>) -> Void) {
         pumpQueue.async {
             // Dana does not allow the max basal and max bolus to be set
-            self.log.info("Skipping sync delivery limits (not supported by dana). Fetching current settings")
-            self.logDeviceCommunication(
+            self.log.info(
                 "Skipping sync delivery limits (not supported by dana). Fetching current settings",
                 type: .delegate
             )
@@ -1307,8 +1320,7 @@ extension DanaKitPumpManager: PumpManager {
                             return
                         }
 
-                        self.log.info("Delivery settings received!")
-                        self.logDeviceCommunication("Delivery settings received!", type: .delegateResponse)
+                        self.log.info("Delivery settings received!", type: .delegateResponse)
 
                         completion(.success(DeliveryLimits(
                             maximumBasalRate: LoopQuantity(
@@ -1339,8 +1351,7 @@ extension DanaKitPumpManager: PumpManager {
 
     public func syncPumpTime(completion: @escaping (Error?) -> Void) {
         pumpQueue.async {
-            self.log.info("Syncing pump time...")
-            self.logDeviceCommunication("Syncing pump time...", type: .delegate)
+            self.log.info("Syncing pump time...", type: .delegate)
 
             self.bluetooth.ensureConnected { result in
                 switch result {
@@ -1386,8 +1397,7 @@ extension DanaKitPumpManager: PumpManager {
                             delegate.pumpManager(self, didAdjustPumpClockBy: offset)
                         }
 
-                        self.log.info("Pump time synced!")
-                        self.logDeviceCommunication("Pump time synced!", type: .delegateResponse)
+                        self.log.info("Pump time synced!", type: .delegateResponse)
 
                         completion(nil)
                     } catch {
@@ -1574,7 +1584,7 @@ public extension DanaKitPumpManager {
             return
         }
 
-        logDeviceCommunication("Error during bolus - \(doseEntry.deliveredUnits)U of \(doseEntry.value)U", type: .error)
+        log.error("Error during bolus - \(doseEntry.deliveredUnits)U of \(doseEntry.value)U")
 
         doseProgressState = nil
         state.bolusDose = nil
@@ -1619,8 +1629,7 @@ public extension DanaKitPumpManager {
                 return
             }
 
-            self.log.info("Bolus completed - \(deliveredUnits)U")
-            self.logDeviceCommunication("Bolus completed - \(deliveredUnits)U", type: .delegateResponse)
+            self.log.info("Bolus completed - \(deliveredUnits)U", type: .delegateResponse)
 
             let bolusCompletedAt = Date.now
 
@@ -1704,8 +1713,7 @@ public extension DanaKitPumpManager {
         }
 
         // There was a bolus going on, unsure if the bolus is completed...
-        log.warning("Disconnected from pump while ongoing bolus - \(doseEntry.deliveredUnits)U of \(doseEntry.value)U")
-        logDeviceCommunication(
+        log.warning(
             "Disconnected from pump while ongoing bolus - \(doseEntry.deliveredUnits)U of \(doseEntry.value)U",
             type: .error
         )
@@ -1744,21 +1752,8 @@ public extension DanaKitPumpManager {
         }
     }
 
-    internal func logDeviceCommunication(_ message: String, type: DeviceLogEntryType = .send) {
-        let address = String(format: "%04X", state.bleIdentifier ?? "")
-        // Not dispatching here; if delegate queue is blocked, timestamps will be delayed
-        pumpManagerDelegate?.deviceManager(
-            self,
-            logEventForDeviceIdentifier: address,
-            type: type,
-            message: message,
-            completion: nil
-        )
-    }
-
     func handlePumpDelegateError(method: String, _ error: Error, _ function: String = #function, _ line: Int = #line) {
         let logLine = "Received pump delegate error in \(method): \(error) at \(function):\(line)"
         log.error(logLine)
-        logDeviceCommunication(logLine, type: .error)
     }
 }
