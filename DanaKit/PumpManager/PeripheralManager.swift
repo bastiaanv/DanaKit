@@ -283,7 +283,7 @@ extension PeripheralManager {
             deviceName: deviceName
         )
 
-        log.debug("Sending Initial encryption request. Data: \(data.hexString())")
+        log.debug("Sending Initial encryption request")
         writeValue(data)
     }
 
@@ -294,7 +294,7 @@ extension PeripheralManager {
             deviceName: deviceName
         )
 
-        log.debug("Sending normal time information. Data: \(data.hexString())")
+        log.debug("Sending normal time information")
         writeValue(data)
     }
 
@@ -305,7 +305,7 @@ extension PeripheralManager {
             deviceName: deviceName
         )
 
-        log.debug("Sending RSv3 time information. Data: \(data.hexString())")
+        log.debug("Sending RSv3 time information")
         writeValue(data)
     }
 
@@ -338,7 +338,7 @@ extension PeripheralManager {
             deviceName: deviceName
         )
 
-        log.debug("Sending pairing request. Data: \(data.hexString())")
+        log.debug("Sending pairing request")
         writeValue(data)
     }
 
@@ -349,7 +349,7 @@ extension PeripheralManager {
             deviceName: deviceName
         )
 
-        log.debug("Sending easy menu check. Data: \(data.hexString())")
+        log.debug("Sending easy menu check")
         writeValue(data)
     }
 
@@ -360,7 +360,7 @@ extension PeripheralManager {
             deviceName: deviceName
         )
 
-        log.debug("Sending BLE5 time information. Data: \(Data([0, 0, 0, 0]).hexString())")
+        log.debug("Sending BLE5 time information")
         writeValue(data)
     }
 
@@ -371,7 +371,7 @@ extension PeripheralManager {
             deviceName: deviceName
         )
 
-        log.debug("Sending Passkey check. Data: \(data.hexString())")
+        log.debug("Sending Passkey check")
         writeValue(data)
     }
 
@@ -419,7 +419,7 @@ extension PeripheralManager {
         guard !encryptionModeSet else {
             // The pump can answer PUMP_CHECK a second time (often with an empty payload) after the handshake moved on.
             // Failing the connection here would tear down a session which is doing just fine
-            log.warning("Ignoring duplicate PUMP_CHECK response. Data: \(data.hexString())")
+            log.warning("Ignoring duplicate PUMP_CHECK response of \(data.count) bytes")
             return
         }
 
@@ -641,15 +641,18 @@ extension PeripheralManager {
             rawMessage = message
         }
 
-        log.debug("Received message! Starting to decrypt data: \(rawMessage.hexString())", type: .receive)
         let decryptedData = encryptor.decodePacket(buffer: rawMessage, deviceName: deviceName)
 
         guard !decryptedData.isEmpty else {
-            log.error("Decryption failed...")
+            // Until the connection is finished, the message can contain a key
+            log.error("Decryption failed. Data: \(isConnectionFinished ? rawMessage.hexString() : "\(rawMessage.count) bytes")")
             return
         }
 
-        log.debug("Decoding successful! Data: \(decryptedData.hexString())", type: .receive)
+        for line in Self.logLines(rawMessage: rawMessage, decryptedData: decryptedData) {
+            log.debug(line, type: .receive)
+        }
+
         if decryptedData[0] == DanaPacketType.TYPE_ENCRYPTION_RESPONSE {
             processConnectHandshake(decryptedData)
             return
@@ -666,6 +669,19 @@ extension PeripheralManager {
         }
 
         log.error("Received invalid packet type \(decryptedData[0])", type: .receive)
+    }
+
+    /// The handshake only sets up the encryption and its packets contain the keys, so those are logged without their data
+    static func logLines(rawMessage: Data, decryptedData: Data) -> [String] {
+        guard decryptedData.first != DanaPacketType.TYPE_ENCRYPTION_RESPONSE else {
+            let opCode = decryptedData.dropFirst().first.map { String(format: "0x%02X", $0) } ?? "none"
+            return ["Received handshake packet - OpCode: \(opCode), \(decryptedData.count) bytes"]
+        }
+
+        return [
+            "Received message! Encrypted data: \(rawMessage.hexString())",
+            "Decoding successful! Data: \(decryptedData.hexString())"
+        ]
     }
 
     private enum ReadBufferResult {

@@ -3,6 +3,24 @@ import Foundation
 import LoopKit
 import Testing
 
+@Suite struct PacketLogTests {
+    @Test func aHandshakePacketIsLoggedWithoutItsKeys() {
+        let decrypted = Data([0x02, 0x00, 0x4F, 0x4B, 0x00, 0x09, 0x00, 0x0A, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6])
+
+        let lines = PeripheralManager.logLines(rawMessage: Data([0xD1, 0xD2, 0xD3]), decryptedData: decrypted)
+
+        #expect(lines == ["Received handshake packet - OpCode: 0x00, 14 bytes"])
+    }
+
+    @Test func otherPacketsAreLoggedCompletely() {
+        let lines = PeripheralManager.logLines(rawMessage: Data([0xD1, 0xD2, 0xD3]), decryptedData: Data([0xB2, 0x02, 0xC1]))
+
+        #expect(lines.count == 2)
+        #expect(lines.first?.lowercased().contains("d1d2d3") == true)
+        #expect(lines.last?.lowercased().contains("b202c1") == true)
+    }
+}
+
 /// Serialized, since all pump managers share one connection to the log of the host
 @Suite(.serialized) struct HostLogTests {
     private let host = FakeHost()
