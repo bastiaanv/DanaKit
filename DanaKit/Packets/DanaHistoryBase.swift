@@ -28,6 +28,11 @@ struct HistoryItem: Codable {
     var dailyBolus: Double?
     var alarm: UInt8?
     var bolusType: String?
+
+    /// A bolus is stored with the date it ended
+    var bolusStartDate: Date {
+        timestamp.addingTimeInterval(-(durationInMin ?? 0) * 60)
+    }
 }
 
 class HistoryPacket {
@@ -116,15 +121,18 @@ class HistoryPacket {
         let recordType = Int(data[DataStart])
         switch recordType {
         case HistoryCode.RECORD_TYPE_BOLUS:
+            // Bolus records have the minutes of the duration where other records have the seconds of the date.
+            // The date is the moment the bolus ended
+            let endDate = data.date(at: DataStart + 1, usingUtc).addingTimeInterval(-Double(param7))
             return DanaParsePacket(
                 success: true,
                 rawData: data,
                 data: HistoryItem(
                     code: HistoryCode.RECORD_TYPE_BOLUS,
                     raw: data,
-                    timestamp: data.date(at: DataStart + 1, usingUtc),
+                    timestamp: endDate,
                     value: Double(value) * 0.01,
-                    durationInMin: Double((param8 & 0x0F) * 60 + param7),
+                    durationInMin: Double(param8 & 0x0F) * 60 + Double(param7),
                     bolusType: getBolusType(param8: param8)
                 )
             )
