@@ -13,7 +13,16 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     private(set) var bluetooth: BluetoothManager
 
     private var oldState: DanaKitPumpManagerState
-    public var state: DanaKitPumpManagerState
+    public var state: DanaKitPumpManagerState {
+        didSet {
+            logDeviceIdentifier = state.deviceName
+        }
+    }
+
+    /// Copy of the device name for the log lines sent to the host. Those must not read `state`,
+    /// since a line can be logged while the state is being changed
+    @Locked private var logDeviceIdentifier: String?
+
     public var rawState: PumpManager.RawStateValue {
         state.rawValue
     }
@@ -36,14 +45,11 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
 
     init(state: DanaKitPumpManagerState, dateGenerator _: @escaping () -> Date = Date.init) {
         self.state = state
+        _logDeviceIdentifier = Locked(wrappedValue: state.deviceName)
         oldState = DanaKitPumpManagerState(rawValue: state.rawValue)
 
         bluetooth = self.state.isUsingContinuousMode ? ContinousBluetoothManager() : InteractiveBluetoothManager()
         bluetooth.pumpManager = self
-
-        DispatchQueue.main.async {
-            DanaLogger.pumpManager = self
-        }
 
         let nc = NotificationCenter.default
         nc.addObserver(
@@ -302,7 +308,39 @@ extension DanaKitPumpManager: PumpManager {
         }
         set {
             pumpDelegate.delegate = newValue
+
+            if newValue != nil {
+                attachHostLog()
+            } else {
+                DanaHostLog.shared.detach(owner: self)
+            }
         }
+    }
+
+    /// Sends every log line to the device log of the host
+    private func attachHostLog() {
+        DanaHostLog.shared.attach(owner: self) { [weak self] message, type in
+            guard let self else {
+                return
+            }
+
+            // Not dispatching here; if delegate queue is blocked, timestamps will be delayed
+            self.pumpManagerDelegate?.deviceManager(
+                self,
+                logEventForDeviceIdentifier: self.logDeviceIdentifier,
+                type: type,
+                message: message,
+                completion: nil
+            )
+        }
+
+        // The lines which follow are easier to read when it is known in which state the pump was
+        log.info("State snapshot: \(state.debugDescription)")
+    }
+
+    public func delete() async {
+        await pumpManagerDelegate?.pumpManagerWantsDeletion(self)
+        DanaHostLog.shared.detach(owner: self)
     }
 
     public var pumpRecordsBasalProfileStartEvents: Bool {
