@@ -253,7 +253,6 @@ extension PeripheralManager: CBPeripheralDelegate {
             return
         }
 
-        log.debug("Receiving data: \(data.hexString())")
         parseReceivedValue(data)
     }
 
@@ -628,7 +627,6 @@ extension PeripheralManager {
     private func parseReceivedValue(_ receievedData: Data) {
         var data = receievedData
         if !data.isEmpty, pumpManager.state.isConnected, encryptor.shouldDoSecondLevel() {
-            log.debug("Second lvl decryption", type: .receive)
             data = encryptor.decodeSecondLevel(data: data)
         }
 
@@ -726,7 +724,6 @@ extension PeripheralManager {
             }
 
             // Not all packets have been received yet...
-            log.debug("Not all packets have been received yet - Should be: \(length + 7), currently: \(readBuffer.count)")
             return .incomplete
         }
 
