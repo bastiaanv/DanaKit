@@ -1037,7 +1037,7 @@ extension DanaKitPumpManager: PumpManager {
                         }
 
                         let dose = UnfinalizedDose(suspendStartTime: Date.now)
-                        var events = [NewPumpEvent.suspend(dose: dose.toDoseEntry(endDate: nil))]
+                        var events = [NewPumpEvent.suspend(dose: dose.toDoseEntry(endDate: nil), date: dose.startDate)]
                         if let tempBasalEvent = self.getTempBasalEvent(endDate: dose.startDate) {
                             events.append(contentsOf: tempBasalEvent)
                         }
@@ -1124,7 +1124,8 @@ extension DanaKitPumpManager: PumpManager {
                             delegate.pumpManager(
                                 self,
                                 hasNewPumpEvents: [NewPumpEvent.resume(
-                                    dose: self.state.basalDose.toDoseEntry(endDate: nil)
+                                    dose: self.state.basalDose.toDoseEntry(endDate: nil),
+                                    date: self.state.basalDose.startDate
                                 )],
                                 lastReconciliation: self.state.lastStatusDate,
                                 replacePendingEvents: true,
