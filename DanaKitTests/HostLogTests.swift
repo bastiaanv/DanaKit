@@ -12,6 +12,19 @@ import Testing
         #expect(lines == ["Received handshake packet - OpCode: 0x00, 14 bytes"])
     }
 
+    @Test func aHandshakePacketWithoutOpCodeIsLogged() {
+        let lines = PeripheralManager.logLines(rawMessage: Data([0xD1]), decryptedData: Data([0x02]))
+
+        #expect(lines == ["Received handshake packet - OpCode: none, 1 bytes"])
+    }
+
+    @Test func invalidDataIsOnlyLoggedAfterTheHandshake() {
+        let data = Data([0xC1, 0xC2, 0xC3])
+
+        #expect(PeripheralManager.logText(data, isConnectionFinished: false) == "3 bytes")
+        #expect(PeripheralManager.logText(data, isConnectionFinished: true).lowercased() == "c1c2c3")
+    }
+
     @Test func otherPacketsAreLoggedCompletely() {
         let lines = PeripheralManager.logLines(rawMessage: Data([0xD1, 0xD2, 0xD3]), decryptedData: Data([0xB2, 0x02, 0xC1]))
 

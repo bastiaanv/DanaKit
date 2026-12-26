@@ -316,9 +316,7 @@ extension PeripheralManager {
         }
 
         let randomSyncKey = pumpManager.state.randomSyncKey
-        let message =
-            "Setting encryption keys. Pairing key: \(pairingKey.hexString()), random pairing key: \(randomPairingKey.hexString()), random sync key: \(randomSyncKey)"
-        log.debug(message)
+        log.debug("Setting encryption keys")
 
         encryptor.setPairingKeys(pairingKey: pairingKey, randomPairingKey: randomPairingKey, randomSyncKey: randomSyncKey)
         sendV3PairingInformation(0)
@@ -370,10 +368,7 @@ extension PeripheralManager {
 
     /// Used after entering PIN codes (only for DanaRS v3)
     public func finishV3Pairing(_ pairingKey: Data, _ randomPairingKey: Data) {
-        log
-            .debug(
-                "Storing security keys: Pairing key: \(pairingKey.hexString()), random pairing key: \(randomPairingKey.hexString())"
-            )
+        log.debug("Storing security keys")
 
         encryptor.setPairingKeys(pairingKey: pairingKey, randomPairingKey: randomPairingKey, randomSyncKey: nil)
         pumpManager.state.pairingKey = pairingKey
@@ -396,14 +391,14 @@ extension PeripheralManager {
             return
         }
 
-        log.error("Passkey request failed. Data: \(data.hexString())")
+        log.error("Passkey request failed. Result: \(String(format: "0x%02X", data[2])), \(data.count) bytes")
         connectionFailure(NSError(domain: "Passkey request failed", code: 0, userInfo: nil))
     }
 
     private func processPairingRequest2(_ data: Data) {
         sendTimeInfo()
 
-        log.info("processPairingRequest2 -> pairingKey: \(data.subdata(in: 2 ..< 4).hexString())")
+        log.info("Received the pairing key")
         let pairingKey = data.subdata(in: 2 ..< 4)
         encryptor.setPairingKeys(pairingKey: pairingKey, randomPairingKey: Data(), randomSyncKey: nil)
     }
@@ -495,13 +490,13 @@ extension PeripheralManager {
         } else if data.count == 6 || data.count == 7, isPump(data) {
             // Dana-i2 adds 1 byte of error flags. Without it, it would end up as a wrong serial number
             let errorText = PeripheralManager.pumpCheckErrorText(data.count == 7 ? data[6] : nil)
-            log.error("PUMP_CHECK error: \(errorText). Data: \(data.hexString())")
+            log.error("PUMP_CHECK error: \(errorText)")
             connectionFailure(NSError(domain: "PUMP_CHECK error: \(errorText)", code: 0, userInfo: nil))
         } else if data.count == 6, isBusy(data) {
-            log.error("PUMP_CHECK_BUSY error. Data: \(data.hexString())")
+            log.error("PUMP_CHECK_BUSY error")
             connectionFailure(NSError(domain: "PUMP_CHECK_BUSY error", code: 0, userInfo: nil))
         } else {
-            log.error("PUMP_CHECK error, wrong serial number. Data: \(data.hexString())")
+            log.error("PUMP_CHECK error, wrong serial number. Received \(data.count) bytes")
             connectionFailure(NSError(domain: "PUMP_CHECK error, wrong serial number", code: 0, userInfo: nil))
         }
     }
@@ -637,8 +632,7 @@ extension PeripheralManager {
         let decryptedData = encryptor.decodePacket(buffer: rawMessage, deviceName: deviceName)
 
         guard !decryptedData.isEmpty else {
-            // Until the connection is finished, the message can contain a key
-            log.error("Decryption failed. Data: \(isConnectionFinished ? rawMessage.hexString() : "\(rawMessage.count) bytes")")
+            log.error("Decryption failed. Data: \(Self.logText(rawMessage, isConnectionFinished: isConnectionFinished))")
             return
         }
 
@@ -677,6 +671,11 @@ extension PeripheralManager {
         ]
     }
 
+    /// Until the connection is finished, the received data can contain a key. Then only its length is logged
+    static func logText(_ data: Data, isConnectionFinished: Bool) -> String {
+        isConnectionFinished ? data.hexString() : "\(data.count) bytes"
+    }
+
     private func appendToReadBuffer(_ data: Data) {
         stateLock.lock()
         defer { stateLock.unlock() }
@@ -696,11 +695,13 @@ extension PeripheralManager {
         case .incomplete:
             return nil
         case let .invalid(data):
-            log.error("Received invalid packets. Ending bytes do not match. Data: \(data.hexString())")
+            let text = Self.logText(data, isConnectionFinished: isConnectionFinished)
+            log.error("Received invalid packets. Ending bytes do not match. Data: \(text)")
             return nil
         case let .unrecoverable(data):
+            let text = Self.logText(data, isConnectionFinished: isConnectionFinished)
             log.error(
-                "Received invalid packets. Starting bytes do not exists in message. Encryption mode possibly wrong Data: \(data.hexString())",
+                "Received invalid packets. Starting bytes do not exists in message. Encryption mode possibly wrong Data: \(text)",
                 type: .receive
             )
             bluetoothManager.manager.cancelPeripheralConnection(connectedDevice)
@@ -783,8 +784,8 @@ extension PeripheralManager {
 
     private func processConnectHandshake(_ data: Data) {
         guard !isConnectionFinished else {
-            let message = "Ignoring encryption packet received after connection was established. Data: \(data.hexString())"
-            log.warning(message, type: .receive)
+            // logLines has already logged its type and length
+            log.warning("Ignoring encryption packet received after connection was established", type: .receive)
             return
         }
 
