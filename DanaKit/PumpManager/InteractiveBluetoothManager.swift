@@ -10,7 +10,7 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
     @Locked var autoConnectUUID: String?
     @Locked var connectionCompletion: ((ConnectionResult) -> Void)?
     @Locked var devices: [DanaPumpScan] = []
-    @Locked var isBusy: Bool = false
+    @Locked var isConnecting: Bool = false
 
     let log = DanaLogger(category: "InteractiveBluetoothManager")
     var manager: CBCentralManager!
@@ -37,10 +37,9 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
         self.manager = nil
     }
 
-    func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _: String = #function) {
-        guard !_isBusy.testAndSet() else {
-            log.error("Failed to connect: Bluetooth manager is busy")
-            pumpManager?.logDeviceCommunication("Dana - Failed to connect: Bluetooth manager is busy", type: .connection)
+    func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _ identifier: String = #function) {
+        guard !_isConnecting.testAndSet() else {
+            log.error("Failed to connect: Bluetooth manager is busy (requested by \(identifier))")
             completion(.busy)
             return
         }
@@ -68,7 +67,7 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
             }
 
             completion(result)
-            self.isBusy = false
+            self.isConnecting = false
         }
 
         // Device still has an active connection with pump and is probably busy with something
@@ -86,11 +85,10 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
                     // Exit if we every hit this...
                     return
                 }
-                let connectionCallback = callback
 
                 if case .success = result {
                     self.pumpManager?.logDeviceCommunication("Dana - Connected", type: .connection)
-                    connectionCallback(result)
+                    callback(result)
 
                 } else if case let .failure(err) = result {
                     self.log.error("Failed to connect: " + err.localizedDescription)
@@ -98,17 +96,17 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
                         "Dana - Failed to connect: " + err.localizedDescription,
                         type: .connection
                     )
-                    connectionCallback(result)
+                    callback(result)
 
                 } else if case .requestedPincode = result {
                     self.log.error("Failed to connect: Requested pincode")
                     self.pumpManager?.logDeviceCommunication("Dana - Requested pincode", type: .connection)
-                    connectionCallback(result)
+                    callback(result)
 
                 } else if case .invalidBle5Keys = result {
                     self.log.error("Failed to connect: Invalid ble 5 keys")
                     self.pumpManager?.logDeviceCommunication("Dana - Invalid ble 5 keys", type: .connection)
-                    connectionCallback(result)
+                    callback(result)
                 }
             }
             // No active connection and no stored peripheral. We have to scan for device before being able to send command
@@ -121,11 +119,10 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
                     // Exit if we every hit this...
                     return
                 }
-                let connectionCallback = callback
 
                 if case .success = result {
                     self.pumpManager?.logDeviceCommunication("Dana - Connected", type: .connection)
-                    connectionCallback(result)
+                    callback(result)
 
                 } else if case let .failure(err) = result {
                     self.log.error("Failed to connect: " + err.localizedDescription)
@@ -133,17 +130,17 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
                         "Dana - Failed to connect: " + err.localizedDescription,
                         type: .connection
                     )
-                    connectionCallback(result)
+                    callback(result)
 
                 } else if case .requestedPincode = result {
                     self.log.error("Failed to connect: Requested pincode")
                     self.pumpManager?.logDeviceCommunication("Dana - Requested pincode", type: .connection)
-                    connectionCallback(result)
+                    callback(result)
 
                 } else if case .invalidBle5Keys = result {
                     self.log.error("Failed to connect: Invalid ble 5 keys")
                     self.pumpManager?.logDeviceCommunication("Dana - Invalid ble 5 keys", type: .connection)
-                    connectionCallback(result)
+                    callback(result)
                 }
             }
 
