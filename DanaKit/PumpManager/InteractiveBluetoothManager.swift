@@ -10,8 +10,6 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
     @Locked var autoConnectUUID: String?
     @Locked var connectionCompletion: ((ConnectionResult) -> Void)?
     @Locked var devices: [DanaPumpScan] = []
-    // True while a connection attempt owns this manager. Only one ensureConnected request
-    // may run at a time; concurrent callers get `.busy` instead
     @Locked var isConnecting: Bool = false
 
     let log = DanaLogger(category: "InteractiveBluetoothManager")
@@ -86,8 +84,6 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
             startTimeout(seconds: TimeInterval.seconds(15), completion: callback)
 
             connect(peripheral) { result in
-                // Only suppresses logging for a result which arrives after the timeout already
-                // completed this request; double completion is prevented by the latch in callback
                 guard !didComplete.wrappedValue else {
                     // We've already hit the timeout function above
                     // Exit if we every hit this...
@@ -122,8 +118,6 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
             startTimeout(seconds: TimeInterval.seconds(30), completion: callback)
 
             connect(bleId) { result in
-                // Only suppresses logging for a result which arrives after the timeout already
-                // completed this request; double completion is prevented by the latch in callback
                 guard !didComplete.wrappedValue else {
                     // We've already hit the timeout function above
                     // Exit if we every hit this...
