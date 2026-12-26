@@ -218,7 +218,7 @@ extension DanaKitPumpManager {
                             duration: item.durationInMin! * 60,
                             activationType: .manualNoRecommendation,
                             insulinType: state.insulinType,
-                            startDate: item.timestamp,
+                            startDate: item.bolusStartDate,
                             wasProgrammedByPumpUI: true
                         ),
                         date: item.timestamp
