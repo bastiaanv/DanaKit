@@ -145,7 +145,6 @@ class ContinousBluetoothManager: NSObject, BluetoothManager {
     func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _: String = #function) {
         if isConnected {
             resetConnectionCompletion()
-            log.info("Connection is ok!", type: .connection)
             updateInitialState()
             completion(.success)
 
