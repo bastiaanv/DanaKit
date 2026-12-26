@@ -34,6 +34,34 @@ import Testing
     }
 }
 
+@Suite struct OldLogFilesTests {
+    private let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    private func write(_ names: [String]) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for name in names {
+            try Data("test".utf8).write(to: directory.appendingPathComponent(name))
+        }
+    }
+
+    @Test func theOldFilesAndTheirFolderAreRemoved() throws {
+        try write(["dana_log.txt", "dana_log_prev.txt"])
+
+        OldLogFiles.remove(from: directory)
+
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+    }
+
+    @Test func otherFilesAreKept() throws {
+        try write(["dana_log.txt", "other.txt"])
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        OldLogFiles.remove(from: directory)
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["other.txt"])
+    }
+}
+
 /// Serialized, since all pump managers share one connection to the log of the host
 @Suite(.serialized) struct HostLogTests {
     private let host = FakeHost()

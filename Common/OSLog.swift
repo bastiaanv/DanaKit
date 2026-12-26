@@ -102,6 +102,20 @@ final class DanaHostLog {
     }
 }
 
+enum OldLogFiles {
+    static var directory: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("danakit")
+    }
+
+    static func remove(from directory: URL = directory) {
+        for name in ["dana_log.txt", "dana_log_prev.txt"] {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+        }
+
+        rmdir(directory.path)
+    }
+}
+
 private extension String {
     var file: String { components(separatedBy: "/").last ?? "" }
 }

@@ -65,6 +65,10 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
         bluetooth = state.isUsingContinuousMode ? ContinousBluetoothManager() : InteractiveBluetoothManager()
         bluetooth.pumpManager = self
 
+        DispatchQueue.global(qos: .utility).async {
+            OldLogFiles.remove()
+        }
+
         let nc = NotificationCenter.default
         nc.addObserver(
             self,
