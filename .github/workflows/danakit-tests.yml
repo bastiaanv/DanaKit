@@ -1,0 +1,247 @@
+name: DanaKit tests
+
+# Verified recipe (2026-12-26, run locally via ~/git/run-baseline-dev-trio.sh):
+#   DanaKit@dev + loopandlearn/LoopKit@trio-next-dev (15324ca)
+#   -> DanaKitTests: 102 tests / 7 suites PASS on iPhone 17 simulator, Xcode 27.2.
+#
+# WHY this LoopKit fork and not loopkit/LoopKit:
+#   DanaKit@dev does not compile against any loopkit/LoopKit revision
+#   (decisionId/enactBolus/PumpManager API drift). nightscout/Trio consumes
+#   DanaKit via loopandlearn/DanaKit@trio-next-dev (a fork of this repo) and
+#   builds it against loopandlearn/LoopKit@trio-next-dev — that is the tested
+#   combination, and this workflow pins it by SHA.
+#   (DanaKit's loop-3-dev branch is a different line: it pairs with
+#   loopkit/LoopKit@a7b43f4, the LoopWorkspace submodule pin.)
+#   Bump LOOPKIT_SHA deliberately, then re-run this workflow to validate.
+#
+# Structure mirrors nightscout/Trio .github/workflows/unit_tests.yml, which
+# encodes hard-won xcode-27 runner lessons:
+#   - Xcode 27.2 pinned (27.0 hangs on image 20261216.0451.1)
+#   - CoreSimulatorService restarted after the Xcode switch
+#   - build-for-testing (generic destination) -> .xctestrun -> test-without-building
+#   - simulator picked early but booted only right before tests (a booted sim
+#     overloads the runner: actions/runner-images#15553)
+#   - DerivedData outside the repo, cached, trimmed before save, saved on dev pushes only
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  XCODE_VERSION: "27.2"
+  SIM_OS: "27.2"
+  LOOPKIT_REPO: loopandlearn/LoopKit
+  LOOPKIT_SHA: 15324ca44037c1755e8ab6a0b1579774c0ddf757
+
+jobs:
+  test:
+    name: DanaKitTests (iPhone 17 simulator)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Checkout DanaKit
+        uses: actions/checkout@v4
+        with:
+          path: Main
+
+      - name: Checkout LoopKit (pinned SHA)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.LOOPKIT_REPO }}
+          ref: ${{ env.LOOPKIT_SHA }}
+          path: Dep
+          fetch-depth: 1
+
+      - name: Select Xcode and restart CoreSimulatorService
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          # After switching Xcode versions xcodebuild may not see simulators
+          # until the simulator service is restarted.
+          xcrun simctl shutdown all || true
+          sudo killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Restore DerivedData
+        id: dd-restore
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: danakit-dd-x${{ env.XCODE_VERSION }}-lk${{ env.LOOPKIT_SHA }}-spmr-${{ hashFiles('Main/**/Package.resolved') }}-${{ github.sha }}
+          restore-keys: |
+            danakit-dd-x${{ env.XCODE_VERSION }}-lk${{ env.LOOPKIT_SHA }}-spmr-${{ hashFiles('Main/**/Package.resolved') }}-
+
+      # Pick the simulator now but boot it only right before the tests.
+      - name: Pick simulator
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list -j devices available | python3 -c '
+          import json, os, sys
+          runtime = "com.apple.CoreSimulator.SimRuntime.iOS-" + os.environ["SIM_OS"].replace(".", "-")
+          devices = json.load(sys.stdin)["devices"][runtime]
+          print(next(d["udid"] for d in devices if d["name"] == "iPhone 17"))
+          ')
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+
+      # Explicit resolve so the build can run with automatic resolution off.
+      # SlideButton is pinned to branch "main" in the pbxproj; Package.resolved
+      # records the actual revision — this keeps CI reproducible.
+      - name: Resolve Swift packages
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          xcodebuild -resolvePackageDependencies \
+            -project Main/DanaKit.xcodeproj \
+            -scheme DanaKitTests \
+            -onlyUsePackageVersionsFromResolvedFile
+
+      # DanaKit links LoopKit.framework through BUILT_PRODUCTS_DIR references,
+      # so LoopKit must be built into the SAME DerivedData as the DanaKit build.
+      - name: Build LoopKit frameworks (Shared scheme)
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          DD="$HOME/Library/Developer/Xcode/DerivedData"
+          xcodebuild -project Dep/LoopKit.xcodeproj \
+            -scheme Shared \
+            -configuration Debug \
+            -derivedDataPath "$DD" \
+            -destination 'generic/platform=iOS Simulator' \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            build 2>&1 | tee xcodebuild-loopkit.log
+
+      - name: Build DanaKit for testing
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          DD="$HOME/Library/Developer/Xcode/DerivedData"
+          # Discard stale test manifests so only this build can supply one.
+          rm -f "$DD"/Build/Products/DanaKitTests*iphonesimulator*.xctestrun
+          _start=$(date +%s)
+          xcodebuild build-for-testing \
+            -project Main/DanaKit.xcodeproj \
+            -scheme DanaKitTests \
+            -configuration Debug \
+            -derivedDataPath "$DD" \
+            -destination 'generic/platform=iOS Simulator' \
+            -disableAutomaticPackageResolution \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            build 2>&1 | tee xcodebuild-build.log || _rc=$?
+          echo "build-for-testing|$(( $(date +%s) - _start ))s"
+          if [ "${_rc:-0}" -ne 0 ]; then exit "$_rc"; fi
+
+          shopt -s nullglob
+          manifests=("$DD"/Build/Products/DanaKitTests*iphonesimulator*.xctestrun)
+          if [ "${#manifests[@]}" -ne 1 ]; then
+            echo "::error::Expected one DanaKitTests simulator .xctestrun, found ${#manifests[@]}"
+            exit 1
+          fi
+          echo "XCTESTRUN=${manifests[0]}" >> "$GITHUB_ENV"
+        # No signing overrides: DanaKitTests has no host app (no TEST_HOST),
+        # so the test bundle needs no identity or entitlements on the simulator.
+
+      # Surface failing lines directly in the job log on any build failure.
+      - name: Surface build errors
+        if: always()
+        run: |
+          for log in xcodebuild-build.log xcodebuild-loopkit.log; do
+            if [ -f "$log" ]; then
+              echo "::group::$log errors (tail)"
+              grep -nE "error:|Undefined symbol|The following build commands failed|BUILD FAILED" "$log" | tail -n 80 || echo "no matching error lines"
+              echo "::endgroup::"
+            fi
+          done
+
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: xcodebuild-build-log
+          path: |
+            xcodebuild-build.log
+            xcodebuild-loopkit.log
+          if-no-files-found: ignore
+
+      # Keep the cache small; do NOT touch CompilationCache.noindex.
+      - name: Trim DerivedData before caching
+        if: always()
+        run: |
+          DD="$HOME/Library/Developer/Xcode/DerivedData"
+          find "$DD" -type d -name 'Logs' -prune -exec rm -rf {} + 2>/dev/null || true
+          find "$DD" -name '*.xcactivitylog' -delete 2>/dev/null || true
+          find "$DD" -type d -name 'Index.noindex' -prune -exec rm -rf {} + 2>/dev/null || true
+
+      - name: Save DerivedData
+        # dev pushes only: PRs restore warm but never re-upload, so they don't
+        # evict each other or pay the save cost.
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/dev' && steps.dd-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: danakit-dd-x${{ env.XCODE_VERSION }}-lk${{ env.LOOPKIT_SHA }}-spmr-${{ hashFiles('Main/**/Package.resolved') }}-${{ github.sha }}
+
+      - name: Boot simulator
+        timeout-minutes: 20
+        run: xcrun simctl bootstatus "$SIM_UDID" -b
+
+      # Use the built test manifest so xcodebuild skips project loading and
+      # package resolution while the simulator is running.
+      - name: Run tests
+        id: run_tests
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -xctestrun "$XCTESTRUN" \
+            -destination "id=$SIM_UDID" \
+            -parallel-testing-enabled NO \
+            2>&1 | tee xcodebuild.log || _rc=$?
+          exit "${_rc:-0}"
+
+      - name: Shut down simulator
+        if: always()
+        timeout-minutes: 10
+        run: xcrun simctl shutdown all || echo "::warning::Simulator shutdown failed"
+
+      # Report the ACTUAL xcodebuild test outcome, not a grep guess: a crash or
+      # launch failure exits 65 without a "Failing tests:" section.
+      - name: Annotate test results
+        if: always()
+        run: |
+          case "${{ steps.run_tests.outcome }}" in
+            success)
+              echo "::notice title=DanaKit tests passed::All DanaKitTests passed"
+              echo "✅ All DanaKit tests passed" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            skipped)
+              echo "::warning title=Tests skipped::Build failed before the test phase"
+              ;;
+            *)
+              echo "::error title=DanaKit tests failed::xcodebuild test phase failed (exit 65)"
+              {
+                echo "## ❌ Test phase failed"
+                echo '```'
+                grep -A 20 "Failing tests:" xcodebuild.log 2>/dev/null \
+                  | grep -E '^[[:space:]]+[A-Za-z0-9]+\..+\(\)' | sed 's/^/  - /' \
+                  || echo "(none listed — likely a crash or launch failure)"
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac
+
+      - name: Upload test log and xcresult
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: xcodebuild-test-log
+          path: |
+            xcodebuild.log
+            ${{ env.HOME }}/Library/Developer/Xcode/DerivedData/Logs/Test/**/*.xcresult
+          if-no-files-found: ignore
