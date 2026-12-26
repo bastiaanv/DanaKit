@@ -85,6 +85,24 @@ import Testing
         pumpManager.pumpManagerDelegate = nil
     }
 
+    @Test(.timeLimit(.minutes(1))) func theSnapshotCanBeWrittenDuringStateChanges() {
+        let pumpManager = makePumpManager()
+
+        // Long names, since short ones are stored in the string itself
+        DispatchQueue.concurrentPerform(iterations: 4) { [host] thread in
+            for i in 0 ..< 2000 {
+                if thread == 0 {
+                    pumpManager.pumpManagerDelegate = host
+                } else {
+                    pumpManager.state.deviceName = "a name that is stored on the heap \(thread) \(i)"
+                }
+            }
+        }
+
+        #expect(host.lines(containing: "State snapshot").count == 2000)
+        pumpManager.pumpManagerDelegate = nil
+    }
+
     @Test(.timeLimit(.minutes(1))) func theHostCanLogWhileItReceivesALine() {
         let pumpManager = makePumpManager()
         pumpManager.pumpManagerDelegate = host
@@ -116,12 +134,16 @@ import Testing
         #expect(isReleased(released))
     }
 
-    @Test func aPumpManagerIsReleasedWithoutBeingDeleted() {
+    @Test func aPumpManagerIsReleasedWithoutBeingDeleted() async {
         weak var released: DanaKitPumpManager?
         do {
             let pumpManager = makePumpManager()
             released = pumpManager
             pumpManager.pumpManagerDelegate = host
+        }
+        // The Bluetooth queue can still use it for a moment, since the Bluetooth manager reports its state at the start
+        for _ in 0 ..< 200 where !isReleased(released) {
+            try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(isReleased(released))
 

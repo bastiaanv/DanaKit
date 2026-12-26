@@ -13,9 +13,23 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     var bluetooth: BluetoothManager
 
     private var oldState: DanaKitPumpManagerState
+    private let stateLock = NSRecursiveLock()
+    private var lockedState: DanaKitPumpManagerState
+    /// Touched from the bluetooth queue, the main queue and the threads issuing a command. Copying it while
+    /// another thread changes it can crash. A change happens in place, so changes to other properties are kept
     public var state: DanaKitPumpManagerState {
-        didSet {
-            logDeviceIdentifier = state.deviceName
+        get {
+            stateLock.lock()
+            defer { stateLock.unlock() }
+            return lockedState
+        }
+        _modify {
+            stateLock.lock()
+            defer {
+                logDeviceIdentifier = lockedState.deviceName
+                stateLock.unlock()
+            }
+            yield &lockedState
         }
     }
 
@@ -44,11 +58,11 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     }
 
     init(state: DanaKitPumpManagerState, dateGenerator _: @escaping () -> Date = Date.init) {
-        self.state = state
+        lockedState = state
         _logDeviceIdentifier = Locked(wrappedValue: state.deviceName)
         oldState = DanaKitPumpManagerState(rawValue: state.rawValue)
 
-        bluetooth = self.state.isUsingContinuousMode ? ContinousBluetoothManager() : InteractiveBluetoothManager()
+        bluetooth = state.isUsingContinuousMode ? ContinousBluetoothManager() : InteractiveBluetoothManager()
         bluetooth.pumpManager = self
 
         let nc = NotificationCenter.default
@@ -333,7 +347,6 @@ extension DanaKitPumpManager: PumpManager {
             )
         }
 
-        // The lines which follow are easier to read when it is known in which state the pump was
         log.info("State snapshot: \(state.debugDescription)")
     }
 
