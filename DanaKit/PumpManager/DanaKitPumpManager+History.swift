@@ -164,7 +164,7 @@ extension DanaKitPumpManager {
         }
     }
 
-    private func syncHistory() -> [NewPumpEvent] {
+    func syncHistory() -> [NewPumpEvent] {
         var hasHistoryModeBeenActivate = false
         do {
             let activateHistoryModePacket =
@@ -217,7 +217,7 @@ extension DanaKitPumpManager {
                             duration: item.durationInMin! * 60,
                             activationType: .manualNoRecommendation,
                             insulinType: state.insulinType,
-                            startDate: item.timestamp,
+                            startDate: item.bolusStartDate,
                             wasProgrammedByPumpUI: true
                         ),
                         date: item.timestamp
@@ -225,7 +225,10 @@ extension DanaKitPumpManager {
 
                 case HistoryCode.RECORD_TYPE_SUSPEND:
                     if item.value! == 1 {
-                        events.append(NewPumpEvent.suspend(dose: DoseEntry.suspend(suspendDate: item.timestamp)))
+                        events.append(NewPumpEvent.suspend(
+                            dose: DoseEntry.suspend(suspendDate: item.timestamp),
+                            date: item.timestamp
+                        ))
                     } else {
                         events.append(NewPumpEvent.resume(
                             dose: DoseEntry.resume(insulinType: state.insulinType, resumeDate: item.timestamp),
@@ -256,7 +259,8 @@ extension DanaKitPumpManager {
                     events.append(NewPumpEvent(
                         date: item.timestamp,
                         dose: nil,
-                        raw: item.raw,
+                        // LoopKit sees events with the same raw value as duplicates, so this one needs its own
+                        raw: item.raw + Data("prime".utf8),
                         title: "Prime \(value)U",
                         type: .prime,
                         alarmType: nil
@@ -280,7 +284,8 @@ extension DanaKitPumpManager {
                     events.append(NewPumpEvent(
                         date: item.timestamp,
                         dose: nil,
-                        raw: item.raw,
+                        // LoopKit sees events with the same raw value as duplicates, so this one needs its own
+                        raw: item.raw + Data("reservoir".utf8),
                         title: "Rewind \(item.value ?? 0)U",
                         type: .replaceComponent(componentType: .reservoir),
                         alarmType: nil

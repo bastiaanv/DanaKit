@@ -53,11 +53,6 @@ class DanaKitScanViewModel: ObservableObject {
     }
 
     func connect(_ item: ScanResultItem) {
-        guard let pumpManager = pumpManager else {
-            log.error("No pump manager...")
-            return
-        }
-      
         #if targetEnvironment(simulator)
         stopScan()
 
@@ -118,10 +113,10 @@ class DanaKitScanViewModel: ObservableObject {
             isConnecting = false
             isConnectionError = true
             connectionErrorMessage = "Connection timeout is hit..."
-        case .alreadyConnectedAndBusy:
+        case .busy:
             isConnecting = false
             isConnectionError = true
-            connectionErrorMessage = "Device is already connected..."
+            connectionErrorMessage = "Another pump operation is in progress"
         }
     }
 
