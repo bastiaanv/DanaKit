@@ -44,6 +44,9 @@ import Foundation
 }
 
 extension Locked where Value == Bool {
+    /// Atomically sets the value to `true` and returns the previous value, so a caller can
+    /// reserve the flag and learn whether it already was reserved: `guard !flag.testAndSet() else`.
+    /// There is deliberately no reset equivalent; the reserving caller is the one that clears it.
     func testAndSet() -> Bool {
         mutate { value in
             let previous = value
