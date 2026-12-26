@@ -165,7 +165,7 @@ extension DanaKitPumpManager {
         }
     }
 
-    private func syncHistory() -> [NewPumpEvent] {
+    func syncHistory() -> [NewPumpEvent] {
         var hasHistoryModeBeenActivate = false
         do {
             let activateHistoryModePacket =
@@ -226,7 +226,10 @@ extension DanaKitPumpManager {
 
                 case HistoryCode.RECORD_TYPE_SUSPEND:
                     if item.value! == 1 {
-                        events.append(NewPumpEvent.suspend(dose: DoseEntry.suspend(suspendDate: item.timestamp)))
+                        events.append(NewPumpEvent.suspend(
+                            dose: DoseEntry.suspend(suspendDate: item.timestamp),
+                            date: item.timestamp
+                        ))
                     } else {
                         events.append(NewPumpEvent.resume(
                             dose: DoseEntry.resume(insulinType: state.insulinType, resumeDate: item.timestamp),

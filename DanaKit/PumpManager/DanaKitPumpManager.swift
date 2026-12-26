@@ -10,7 +10,7 @@ public protocol StateObserver: AnyObject {
 }
 
 public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
-    private(set) var bluetooth: BluetoothManager
+    var bluetooth: BluetoothManager
 
     private var oldState: DanaKitPumpManagerState
     public var state: DanaKitPumpManagerState
