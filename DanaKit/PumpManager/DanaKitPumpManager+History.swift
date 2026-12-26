@@ -313,7 +313,9 @@ extension DanaKitPumpManager {
                         startDate: item.bolusStartDate,
                         wasProgrammedByPumpUI: true
                     ),
-                    date: item.timestamp
+                    date: item.timestamp,
+                    // An app bolus can have the same amount and date, and would then be seen as the same event
+                    raw: item.raw
                 ))
 
             case HistoryCode.RECORD_TYPE_SUSPEND:

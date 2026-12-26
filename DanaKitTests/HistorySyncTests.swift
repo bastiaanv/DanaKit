@@ -46,6 +46,31 @@ struct HistorySyncTests {
         #expect(first.map(\.raw) == second.map(\.raw))
     }
 
+    /// An app bolus that starts in the first second of a minute can have the same amount and date as a pump bolus.
+    /// The app sees events with the same raw value as one event, and would then skip the pump bolus
+    @Test func pumpBolusIsNotTheSameEventAsAnAppBolus() throws {
+        // 1 unit at 11:05 UTC. The byte with the seconds holds the minutes of the duration
+        let bolusRecord = Data([0xB2, 0x1F, 0x02, 23, 12, 5, 11, 5, 0, 0x80, 0x00, 0x64])
+        let pumpManager = makePumpManager(history: [bolusRecord])
+
+        let pumpBolus = try #require(try readAllEvents(pumpManager).first)
+        let pumpDose = try #require(pumpBolus.dose)
+        let appDose = DoseEntry.bolus(
+            units: 1,
+            deliveredUnits: 1,
+            duration: 0,
+            activationType: .manualNoRecommendation,
+            insulinType: nil,
+            startDate: pumpDose.startDate.addingTimeInterval(0.5)
+        )
+        let appBolus = NewPumpEvent.bolus(dose: appDose, date: appDose.startDate)
+
+        #expect(pumpBolus.type == .bolus)
+        #expect(pumpDose.programmedUnits == appDose.programmedUnits)
+        #expect(pumpBolus.raw != appBolus.raw)
+        #expect(try readAllEvents(pumpManager).map(\.raw) == [pumpBolus.raw])
+    }
+
     @Test func primeAndRefillEventsHaveTheirOwnRawValue() throws {
         // Records as a Dana-i sends them, with other dates and amounts. The prime of the tube has to be ignored
         let cannulaPrimeRecord = Data([0xB2, 0x1F, 0x04, 23, 12, 5, 11, 5, 37, 0x43, 0x00, 0x1E])
