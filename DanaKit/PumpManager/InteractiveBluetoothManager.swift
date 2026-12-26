@@ -40,10 +40,6 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
     func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _ identifier: String = #function) {
         guard !_isConnecting.testAndSet() else {
             log.error("Failed to connect: Bluetooth manager is busy (requested by \(identifier))")
-            pumpManager?.logDeviceCommunication(
-                "Dana - Failed to connect: Bluetooth manager is busy (requested by \(identifier))",
-                type: .connection
-            )
             completion(.busy)
             return
         }
