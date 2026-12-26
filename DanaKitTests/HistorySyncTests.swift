@@ -40,6 +40,25 @@ struct HistorySyncTests {
         #expect(Set(first.map(\.raw)).count == 2)
         #expect(first.map(\.raw) == second.map(\.raw))
     }
+
+    @Test func primeAndRefillEventsHaveTheirOwnRawValue() {
+        // Records as a Dana-i sends them, with other dates and amounts. The prime of the tube has to be ignored
+        let cannulaPrimeRecord = Data([0xB2, 0x1F, 0x04, 23, 12, 5, 11, 5, 37, 0x43, 0x00, 0x1E])
+        let tubePrimeRecord = Data([0xB2, 0x1F, 0x04, 23, 12, 5, 11, 5, 32, 0x50, 0x03, 0xB6])
+        let refillRecord = Data([0xB2, 0x1F, 0x05, 23, 12, 5, 11, 3, 24, 0x52, 0x61, 0xA8])
+        let pumpManager = makePumpManager(history: [cannulaPrimeRecord, tubePrimeRecord, refillRecord])
+
+        let events = pumpManager.syncHistory()
+
+        #expect(events.map(\.type) == [
+            .replaceComponent(componentType: .infusionSet),
+            .prime,
+            .rewind,
+            .replaceComponent(componentType: .reservoir)
+        ])
+        #expect(Set(events.map(\.raw)).count == 4)
+        #expect(events.map(\.raw) == pumpManager.syncHistory().map(\.raw))
+    }
 }
 
 /// Answers a history request with fixed records and accepts every other command
