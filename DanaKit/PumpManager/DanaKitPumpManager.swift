@@ -1347,19 +1347,7 @@ extension DanaKitPumpManager: PumpManager {
                 case .success:
                     do {
                         let offset = Date.now.timeIntervalSince(self.state.pumpTime ?? Date.distantPast)
-                        let packet: DanaKitBasePacket
-                        if self.state.usingUtc {
-                            let offsetInHours = round(Double(TimeZone.current.secondsFromGMT(for: Date.now) / 3600))
-                            packet =
-                                DanaGeneralSetPumpTimeUtcWithTimezone(options: PacketGeneralSetPumpTimeUtcWithTimezone(
-                                    time: Date.now,
-                                    zoneOffset: UInt8(truncatingIfNeeded: Int8(offsetInHours))
-                                ))
-                        } else {
-                            packet = DanaGeneralSetPumpTime(options: PacketGeneralSetPumpTime(time: Date.now))
-                        }
-
-                        let result = try self.bluetooth.writeMessage(packet)
+                        let isAccepted = try self.setPumpTime(timeZone: TimeZone.current)
 
                         let pumpTime = self.fetchPumpTime()
                         if let pumpTime = pumpTime {
@@ -1371,20 +1359,13 @@ extension DanaKitPumpManager: PumpManager {
 
                         self.disconnect()
 
-                        guard result.success else {
+                        guard isAccepted else {
                             self.log.error("Failed to sync pump time: Pump rejected command")
                             completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedTimeAdjustment))
                             return
                         }
 
-                        self.pumpDelegate.notify { delegate in
-                            guard let delegate = delegate else {
-                                self.log.error("Clock offset could not be reported -> Missing delegate")
-                                return
-                            }
-
-                            delegate.pumpManager(self, didAdjustPumpClockBy: offset)
-                        }
+                        self.notifyClockAdjusted(by: offset)
 
                         self.log.info("Pump time synced!")
                         self.logDeviceCommunication("Pump time synced!", type: .delegateResponse)
