@@ -1161,11 +1161,19 @@ extension DanaKitPumpManager: PumpManager {
             self.log.info("Syncing basal schedule...")
             self.logDeviceCommunication("Syncing basal schedule...", type: .delegate)
 
+            let basal: [Double]
+            do {
+                basal = try DanaKitPumpManagerState.convertBasal(scheduleItems)
+            } catch {
+                self.log.error("Basal schedule is not supported: \(error.localizedDescription)")
+                completion(.failure(PumpManagerError.configuration(error as? LocalizedError)))
+                return
+            }
+
             self.bluetooth.ensureConnected { result in
                 switch result {
                 case .success:
                     do {
-                        let basal = DanaKitPumpManagerState.convertBasal(scheduleItems)
                         let packet = DanaBasalSetProfileRate(options: PacketBasalSetProfileRate(
                             profileNumber: self.state.basalProfileNumber,
                             profileBasalRate: basal

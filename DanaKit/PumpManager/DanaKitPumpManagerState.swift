@@ -405,8 +405,14 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
         }
     }
 
-    static func convertBasal(_ scheduleItems: [RepeatingScheduleValue<Double>]) -> [Double] {
-        let basalIntervals: [TimeInterval] = Array(0 ..< 24).map({ TimeInterval(60 * 60 * $0) })
+    /// The pump has one rate per whole hour, so a schedule with other times cannot be sent
+    static func convertBasal(_ scheduleItems: [RepeatingScheduleValue<Double>]) throws -> [Double] {
+        guard scheduleItems.first?.startTime == 0,
+              scheduleItems.allSatisfy({ basalIntervals.contains($0.startTime) })
+        else {
+            throw DanaKitPumpManagerError.unsupportedBasalSchedule
+        }
+
         var output: [Double] = []
 
         var currentIndex = 0

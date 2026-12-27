@@ -74,7 +74,8 @@ class DanaUICoordinator: UINavigationController, @MainActor PumpManagerOnboardin
         if let pumpManager {
             self.pumpManager = pumpManager
         } else if let pumpManagerSettings {
-            let basal = DanaKitPumpManagerState.convertBasal(pumpManagerSettings.basalSchedule.items)
+            // Without a schedule, the app cannot set temp basals until the user saves one that the pump supports
+            let basal = try? DanaKitPumpManagerState.convertBasal(pumpManagerSettings.basalSchedule.items)
             self.pumpManager = DanaKitPumpManager(state: DanaKitPumpManagerState(basalSchedule: basal))
         } else {
             self.pumpManager = DanaKitPumpManager(state: DanaKitPumpManagerState(rawValue: [:]))

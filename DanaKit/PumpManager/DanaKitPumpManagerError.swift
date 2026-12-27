@@ -6,6 +6,7 @@ public enum DanaKitPumpManagerError {
     case failedSuspensionAdjustment
     case failedBasalGeneration
     case failedBasalAdjustment
+    case unsupportedBasalSchedule
     case failedTimeAdjustment
     case unsupportedTempBasal(_ duration: TimeInterval)
     case bolusTimeoutActive
@@ -42,6 +43,12 @@ extension DanaKitPumpManagerError: LocalizedError {
             )
         case .failedBasalAdjustment:
             return String(localized: "Failed to adjust basal", comment: "Error description when failed basal adjustment")
+        case .unsupportedBasalSchedule:
+            return String(
+                localized:
+                "The pump can only change the basal rate on the whole hour. Change your basal schedule, so it starts at midnight and every change is on a whole hour.",
+                comment: "Error description when the basal schedule has a change that is not on a whole hour"
+            )
         case let .unsupportedTempBasal(duration):
             return String(
                 format: String(
