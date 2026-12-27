@@ -173,6 +173,20 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
         )
     }
 
+    /// The connection can be lost during the handshake. Report that, instead of blocking other commands until the timeout
+    private func failUnfinishedConnection() {
+        guard isConnecting, let peripheralManager, !peripheralManager.isConnectionFinished,
+              let connectionCompletion
+        else {
+            return
+        }
+
+        // Always report the connection result on the main queue, never on the bluetooth queue
+        DispatchQueue.main.async {
+            connectionCompletion(.failure(NSError(domain: "Connection was lost during the handshake", code: -1)))
+        }
+    }
+
     func writeMessage(_ packet: DanaKitBasePacket) throws -> (any DanaParsePacketProtocol) {
         guard let peripheralManager = self.peripheralManager else {
             throw NSError(domain: "No connected device", code: 0, userInfo: nil)
@@ -189,6 +203,9 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
     }
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        if central.state != .poweredOn {
+            failUnfinishedConnection()
+        }
         bleCentralManagerDidUpdateState(central)
     }
 
@@ -206,6 +223,7 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        failUnfinishedConnection()
         bleCentralManager(central, didDisconnectPeripheral: peripheral, error: error)
     }
 
