@@ -1166,28 +1166,11 @@ extension DanaKitPumpManager: PumpManager {
                 case .success:
                     do {
                         let basal = DanaKitPumpManagerState.convertBasal(scheduleItems)
-                        let packet = DanaBasalSetProfileRate(options: PacketBasalSetProfileRate(
-                            profileNumber: self.state.basalProfileNumber,
-                            profileBasalRate: basal
-                        ))
-                        let result = try self.bluetooth.writeMessage(packet)
-
-                        guard result.success else {
-                            self.disconnect()
-                            self.log.error("Pump rejected command (setting rates)")
-                            completion(.failure(PumpManagerError.configuration(DanaKitPumpManagerError.failedBasalAdjustment)))
-                            return
-                        }
-
-                        let activatePacket = DanaBasalSetProfileNumber(options: PacketBasalSetProfileNumber(
-                            profileNumber: self.state.basalProfileNumber
-                        ))
-                        let activateResult = try self.bluetooth.writeMessage(activatePacket)
+                        let isAccepted = try self.sendBasalSchedule(basal)
 
                         self.disconnect()
 
-                        guard activateResult.success else {
-                            self.log.error("Pump rejected command (activate profile)")
+                        guard isAccepted else {
                             completion(.failure(PumpManagerError.configuration(DanaKitPumpManagerError.failedBasalAdjustment)))
                             return
                         }
@@ -1220,6 +1203,97 @@ extension DanaKitPumpManager: PumpManager {
                 }
             }
         }
+    }
+
+    /// Sends the rates and activates them. Needs an open connection
+    private func sendBasalSchedule(_ basal: [Double]) throws -> Bool {
+        let packet = DanaBasalSetProfileRate(options: PacketBasalSetProfileRate(
+            profileNumber: state.basalProfileNumber,
+            profileBasalRate: basal
+        ))
+        guard try bluetooth.writeMessage(packet).success else {
+            log.error("Pump rejected command (setting rates)")
+            return false
+        }
+
+        let activatePacket = DanaBasalSetProfileNumber(options: PacketBasalSetProfileNumber(
+            profileNumber: state.basalProfileNumber
+        ))
+        guard try bluetooth.writeMessage(activatePacket).success else {
+            log.error("Pump rejected command (activate profile)")
+            return false
+        }
+
+        return true
+    }
+
+    /// The last step of pairing: sets the time and sends the basal schedule of the app over one connection.
+    /// Fails when the pump does not have the schedule afterwards. Never resumes a suspended pump
+    func finishPairing(completion: @escaping (Error?) -> Void) {
+        pumpQueue.async {
+            self.log.info("Finishing the pairing...")
+
+            let basal = self.state.basalSchedule
+            let missingSchedule = basal.count == 24 ? nil : PumpManagerError
+                .configuration(DanaKitPumpManagerError.failedBasalGeneration)
+
+            #if targetEnvironment(simulator)
+            if self.bluetooth is InteractiveBluetoothManager {
+                // There is no pump to connect to, see `connectSimulated`
+                completion(missingSchedule)
+                return
+            }
+            #endif
+
+            self.bluetooth.ensureConnected { result in
+                guard case .success = result else {
+                    self.log.error("Connection error")
+                    completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))
+                    return
+                }
+
+                do {
+                    // The user can still set the time in the settings, so this does not stop the setup
+                    if try !self.setPumpTime(timeZone: TimeZone.current) {
+                        self.log.error("Failed to sync pump time: Pump rejected command")
+                    }
+                    if let pumpTime = self.fetchPumpTime() {
+                        self.state.pumpTimeSyncedAt = Date.now
+                        self.state.pumpTime = pumpTime
+                    }
+
+                    let isAccepted = try missingSchedule == nil && self.sendBasalSchedule(basal)
+
+                    self.disconnect()
+                    self.notifyStateDidChange()
+
+                    guard isAccepted else {
+                        completion(
+                            missingSchedule ?? PumpManagerError.configuration(DanaKitPumpManagerError.failedBasalAdjustment)
+                        )
+                        return
+                    }
+
+                    self.log.info("Basal schedule sent after pairing!")
+                    completion(nil)
+                } catch {
+                    self.disconnect()
+                    self.log.error("Failed to finish the pairing. Error: \(error.localizedDescription)")
+                    completion(PumpManagerError.communication(DanaKitPumpManagerError.unknown(error.localizedDescription)))
+                }
+            }
+        }
+    }
+
+    /// The first event the app gets from a new pump: is it delivering or not
+    func setupCompleteEvent() -> NewPumpEvent {
+        if case .suspended = state.basalDeliveryOrdinal {
+            let dose = DoseEntry.suspend()
+            return NewPumpEvent.suspend(dose: dose, date: dose.startDate)
+        }
+
+        let dose = DoseEntry.resume(insulinType: state.insulinType)
+        return NewPumpEvent.resume(dose: dose, date: dose.startDate)
     }
 
     public func setUserSettings(data: PacketGeneralSetUserOption, completion: @escaping (Bool) -> Void) {
@@ -1347,19 +1421,7 @@ extension DanaKitPumpManager: PumpManager {
                 case .success:
                     do {
                         let offset = Date.now.timeIntervalSince(self.state.pumpTime ?? Date.distantPast)
-                        let packet: DanaKitBasePacket
-                        if self.state.usingUtc {
-                            let offsetInHours = round(Double(TimeZone.current.secondsFromGMT(for: Date.now) / 3600))
-                            packet =
-                                DanaGeneralSetPumpTimeUtcWithTimezone(options: PacketGeneralSetPumpTimeUtcWithTimezone(
-                                    time: Date.now,
-                                    zoneOffset: UInt8(truncatingIfNeeded: Int8(offsetInHours))
-                                ))
-                        } else {
-                            packet = DanaGeneralSetPumpTime(options: PacketGeneralSetPumpTime(time: Date.now))
-                        }
-
-                        let result = try self.bluetooth.writeMessage(packet)
+                        let isAccepted = try self.setPumpTime(timeZone: TimeZone.current)
 
                         let pumpTime = self.fetchPumpTime()
                         if let pumpTime = pumpTime {
@@ -1371,7 +1433,7 @@ extension DanaKitPumpManager: PumpManager {
 
                         self.disconnect()
 
-                        guard result.success else {
+                        guard isAccepted else {
                             self.log.error("Failed to sync pump time: Pump rejected command")
                             completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedTimeAdjustment))
                             return

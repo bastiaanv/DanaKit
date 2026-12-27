@@ -18,6 +18,12 @@ class DanaKitScanViewModel: ObservableObject {
     @Published var isConnectionError = false
     @Published var connectionErrorMessage: String?
 
+    /// The pump is paired, but does not have the basal schedule of the app
+    @Published var isBasalScheduleError = false
+    @Published var basalScheduleErrorMessage: String?
+    /// False when the pump cannot use the schedule, so trying again does not help
+    @Published var canRetryBasalSchedule = true
+
     @Published var pin1 = ""
     @Published var pin2 = ""
 
@@ -25,6 +31,7 @@ class DanaKitScanViewModel: ObservableObject {
     private var pumpManager: DanaKitPumpManager
     private var nextStep: () -> Void
     private var foundDevices: [String: CBPeripheral] = [:]
+    private var pairedPeripheral: CBPeripheral?
 
     init(_ pumpManager: DanaKitPumpManager, nextStep: @escaping () -> Void) {
         self.pumpManager = pumpManager
@@ -61,8 +68,7 @@ class DanaKitScanViewModel: ObservableObject {
 
         // No real Bluetooth in the simulator: fabricate a connected pump, then advance the flow.
         pumpManager.connectSimulated {
-            self.isConnecting = false
-            self.nextStep()
+            self.finishPairing()
         }
         #else
         guard let device = foundDevices[item.bleIdentifier] else {
@@ -88,7 +94,8 @@ class DanaKitScanViewModel: ObservableObject {
     func connectComplete(_ result: ConnectionResult, _ peripheral: CBPeripheral) {
         switch result {
         case .success:
-            syncTime(peripheral)
+            pairedPeripheral = peripheral
+            finishPairing()
 
         case let .failure(e):
             isConnecting = false
@@ -130,20 +137,60 @@ class DanaKitScanViewModel: ObservableObject {
         pumpManager.disconnect()
     }
 
-    func syncTime(_ peripheral: CBPeripheral) {
-        pumpManager.syncPumpTime { error in
-            if let error = error {
-                self.log.error("Failed to sync pump time: \(error)")
-            }
+    /// Also used to try again
+    func finishPairing() {
+        isConnecting = true
 
-            self.syncData(peripheral)
+        pumpManager.finishPairing { error in
+            DispatchQueue.main.async {
+                guard let error else {
+                    self.syncData()
+                    return
+                }
+
+                self.isConnecting = false
+                self.showBasalScheduleError(error)
+            }
         }
     }
 
-    func syncData(_ peripheral: CBPeripheral) {
+    private func showBasalScheduleError(_ error: Error) {
+        canRetryBasalSchedule = pumpManager.state.basalSchedule.count == 24
+
+        var lines = [
+            String(
+                localized: "The pump may still use other basal rates than the app.",
+                comment: "Basal schedule not sent during setup"
+            ),
+            error.localizedDescription
+        ]
+        if !canRetryBasalSchedule {
+            lines.append(String(
+                localized:
+                "You can continue and change the basal schedule in the app afterwards. Until then, the app cannot control the basal rate properly.",
+                comment: "Basal schedule not supported during setup"
+            ))
+        } else if case .suspended = pumpManager.state.basalDeliveryOrdinal {
+            lines.append(String(
+                localized: "Insulin delivery is suspended on the pump, which may be the reason.",
+                comment: "Basal schedule not sent during setup, pump suspended"
+            ))
+        }
+
+        basalScheduleErrorMessage = lines.joined(separator: "\n\n")
+        isBasalScheduleError = true
+    }
+
+    /// Also used to continue without a basal schedule
+    func syncData() {
+        isConnecting = true
+
         pumpManager.ensureCurrentPumpData { _ in
-            self.pumpManager.disconnect(peripheral)
+            if let peripheral = self.pairedPeripheral {
+                self.pumpManager.disconnect(peripheral)
+            }
             DispatchQueue.main.async {
+                self.isConnecting = false
                 self.nextStep()
             }
         }

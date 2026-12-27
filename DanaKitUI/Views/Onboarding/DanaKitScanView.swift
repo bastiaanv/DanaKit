@@ -62,6 +62,26 @@ struct DanaKitScanView: View {
             message: { detail in Text(detail.wrappedValue ?? "") }
         )
         .alert(
+            String(localized: "Basal schedule not sent", comment: "Title of the error when the setup cannot send the schedule"),
+            isPresented: $viewModel.isBasalScheduleError,
+            presenting: viewModel.basalScheduleErrorMessage,
+            actions: { _ in
+                if viewModel.canRetryBasalSchedule {
+                    Button(action: viewModel.finishPairing) {
+                        Text("Try again", comment: "Button to send the basal schedule again")
+                    }
+                } else {
+                    Button(action: viewModel.syncData) {
+                        Text("Continue", comment: "Text for continue button")
+                    }
+                }
+                Button(role: .cancel, action: {}) {
+                    Text("Cancel", comment: "Cancel button title")
+                }
+            },
+            message: { Text($0) }
+        )
+        .alert(
             String(localized: "Dana-RS v3 found!", comment: "Dana-RS v3 found"),
             isPresented: $viewModel.isPromptingPincode
         ) {
