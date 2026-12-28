@@ -84,6 +84,22 @@ extension DanaKitPumpManager {
         }
     }
 
+    /// Needs an open connection. The time zone is only used by pumps that have one
+    func setPumpTime(timeZone: TimeZone) throws -> Bool {
+        let packet: DanaKitBasePacket
+        if state.usingUtc {
+            let offsetInHours = round(Double(timeZone.secondsFromGMT(for: Date.now) / 3600))
+            packet = DanaGeneralSetPumpTimeUtcWithTimezone(options: PacketGeneralSetPumpTimeUtcWithTimezone(
+                time: Date.now,
+                zoneOffset: UInt8(truncatingIfNeeded: Int8(offsetInHours))
+            ))
+        } else {
+            packet = DanaGeneralSetPumpTime(options: PacketGeneralSetPumpTime(time: Date.now))
+        }
+
+        return try bluetooth.writeMessage(packet).success
+    }
+
     private func syncTime() {
         syncPumpTime { error in
             if let error = error {

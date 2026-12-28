@@ -4843,6 +4843,18 @@
         }
       }
     },
+    "Basal schedule not sent" : {
+      "comment" : "Title of the error when the setup cannot send the schedule",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basal schedule not sent"
+          }
+        }
+      }
+    },
     "Battery age" : {
       "comment" : "Text for battery age",
       "extractionState" : "manual",
@@ -14713,6 +14725,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "硬件型号"
+          }
+        }
+      }
+    },
+    "Insulin delivery is suspended on the pump, which may be the reason." : {
+      "comment" : "Basal schedule not sent during setup, pump suspended",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insulin delivery is suspended on the pump, which may be the reason."
           }
         }
       }
@@ -33637,6 +33661,18 @@
         }
       }
     },
+    "The pump may still use other basal rates than the app." : {
+      "comment" : "Basal schedule not sent during setup",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump may still use other basal rates than the app."
+          }
+        }
+      }
+    },
     "The pump reminds you when the amount of insulin in the pump reaches this level" : {
       "comment" : "Description for low reservoir reminder",
       "extractionState" : "manual",
@@ -35251,6 +35287,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切换静音提示音？"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "comment" : "Button to send the basal schedule again",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
           }
         }
       }
@@ -39297,6 +39345,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "是，与当前时间同步"
+          }
+        }
+      }
+    },
+    "You can continue and change the basal schedule in the app afterwards. Until then, the app cannot control the basal rate properly." : {
+      "comment" : "Basal schedule not supported during setup",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can continue and change the basal schedule in the app afterwards. Until then, the app cannot control the basal rate properly."
           }
         }
       }
