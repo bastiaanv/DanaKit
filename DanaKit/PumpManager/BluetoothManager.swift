@@ -189,6 +189,11 @@ extension BluetoothManager {
         dispatchPrecondition(condition: .onQueue(managerQueue))
 
         log.info("\(String(describing: central.state.rawValue))")
+
+        // iOS drops the connection when bluetooth is turned off, but does not report a disconnect
+        if central.state != .poweredOn, peripheral != nil {
+            connectionLost()
+        }
     }
 
     func bleCentralManager(
@@ -264,10 +269,14 @@ extension BluetoothManager {
             pumpManager?.logDeviceCommunication("Dana - Disconnected", type: .connection)
         }
 
+        connectionLost()
+    }
+
+    private func connectionLost() {
         pumpManager?.state.isConnected = false
         pumpManager?.notifyStateDidChange()
 
-        self.peripheral = nil
+        peripheral = nil
         peripheralManager = nil
 
         pumpManager?.checkBolusDone()
