@@ -13,6 +13,11 @@ struct PacketGeneralGetInitialScreenInformation: Codable {
     let insulinOnBoard: Double
     let errorState: Int?
 
+    /// After a refill, until the tube is primed. Seen on a Dana-i
+    var isNotPrimed: Bool {
+        errorState == 0x10
+    }
+
     var basalDeliveryOrdinal: DanaKitBasal {
         if isPumpSuspended {
             return .suspended

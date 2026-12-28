@@ -12,6 +12,7 @@ public enum DanaKitPumpManagerError {
     case bolusTimeoutActive
     case bolusMaxViolation
     case bolusInsulinLimitViolation
+    case pumpNotPrimed
     case unknown(_ message: String)
 }
 
@@ -89,6 +90,12 @@ extension DanaKitPumpManagerError: LocalizedError {
                 localized:
                 "The max daily insulin limit is reached. Please try a lower amount or increase the limit",
                 comment: "Error description when pump has reached the daily max"
+            )
+        case .pumpNotPrimed:
+            return String(
+                localized:
+                "The pump is not primed after a refill. Disconnect the infusion set from your body, prime the tube on the pump and try again",
+                comment: "Error description when the pump refuses a bolus, because it is not primed after a refill"
             )
         case let .unknown(message):
             return "Unknown error occured: \(message)"

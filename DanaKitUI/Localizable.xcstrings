@@ -33167,6 +33167,18 @@
         }
       }
     },
+    "The pump is not primed after a refill. Disconnect the infusion set from your body, prime the tube on the pump and try again" : {
+      "comment" : "Error description when the pump refuses a bolus, because it is not primed after a refill",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump is not primed after a refill. Disconnect the infusion set from your body, prime the tube on the pump and try again"
+          }
+        }
+      }
+    },
     "The pump does not lock its buttons" : {
       "localizations" : {
         "ar" : {

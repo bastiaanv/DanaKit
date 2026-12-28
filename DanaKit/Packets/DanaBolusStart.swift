@@ -88,7 +88,7 @@ class DanaBolusStart: DanaKitBasePacket {
         } else if code & 0x0008 != 0 {
             return DanaKitPumpManagerError.pumpIsBusy
         } else if code & 0x0010 != 0 {
-            return DanaKitPumpManagerError.unknown("No prime done")
+            return DanaKitPumpManagerError.pumpNotPrimed
         } else if code & 0x0020 != 0 {
             return DanaKitPumpManagerError.unknown("bolusCommandError")
         } else if code & 0x0040 != 0 {
@@ -110,7 +110,7 @@ class DanaBolusStart: DanaKitBasePacket {
      * Error codes:
      * 0x01 => Pump suspended
      * 0x04 => Bolus timeout active
-     * 0x10 => Max bolus violation
+     * 0x10 => Max bolus violation, or not primed after a refill. See `isNotPrimed` in the pump status
      * 0x20 => Command error (Unknown what this error means)
      * 0x40 => Speed error (Can only happen during development)
      * 0x80 => Insulin limit violation

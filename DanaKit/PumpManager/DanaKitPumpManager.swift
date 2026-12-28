@@ -432,6 +432,9 @@ extension DanaKitPumpManager: PumpManager {
                         let result = try self.bluetooth.writeMessage(packet)
 
                         guard result.success else {
+                            // Needs the connection
+                            let error = self.bolusError(packet, data: result.rawData)
+
                             self.state.bolusState = .noBolus
                             self.doseProgressState = nil
                             self.state.bolusDose = nil
@@ -439,7 +442,7 @@ extension DanaKitPumpManager: PumpManager {
                             self.disconnect()
 
                             self.log.error("Pump rejected command. Data: \(result.rawData.base64EncodedString())")
-                            completion(PumpManagerError.deviceState(packet.transformBolusError(data: result.rawData)))
+                            completion(PumpManagerError.deviceState(error))
                             return
                         }
 
@@ -510,6 +513,26 @@ extension DanaKitPumpManager: PumpManager {
                 }
             }
         }
+    }
+
+    /// A Dana-i gives the same error for a bolus above the maximum and for a pump that is not primed. Only the status shows
+    /// which one it is
+    private func bolusError(_ packet: DanaBolusStart, data: Data) -> DanaKitPumpManagerError {
+        let error = packet.transformBolusError(data: data)
+        guard case .bolusMaxViolation = error, !state.isDanaI2 else {
+            return error
+        }
+
+        do {
+            let status = try bluetooth.writeMessage(DanaGeneralGetInitialScreenInformation())
+            if status.success, let data = status.data as? PacketGeneralGetInitialScreenInformation, data.isNotPrimed {
+                return .pumpNotPrimed
+            }
+        } catch {
+            log.error("Failed to read the status after a refused bolus. Error: \(error.localizedDescription)")
+        }
+
+        return error
     }
 
     public func enactPrime(unit: Double, completion: @escaping (PumpManagerError?) -> Void) {
