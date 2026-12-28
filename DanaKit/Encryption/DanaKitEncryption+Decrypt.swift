@@ -26,7 +26,8 @@ extension DanaKitEncryption {
     private static let overhead = 7
 
     func decrypt(_ options: inout DecryptParam) throws -> DecryptReturn {
-        guard options.data.count >= Self.overhead else {
+        // Every message has at least a type and an operation code
+        guard options.data.count >= Self.overhead + 2 else {
             throw Self.invalidContentLength
         }
 
@@ -39,12 +40,7 @@ extension DanaKitEncryption {
         }
 
         guard options.data[2] == options.data.count - Self.overhead else {
-            throw NSError(domain: "Package length does not match the length attr.", code: 0, userInfo: nil)
-        }
-
-        // Every message has at least a type and an operation code
-        guard options.data.count >= Self.overhead + 2 else {
-            throw Self.invalidContentLength
+            throw Self.packageLengthMismatch
         }
 
         var content = Data(options.data[3 ... (options.data.count - 5)])
@@ -57,7 +53,7 @@ extension DanaKitEncryption {
         guard (UInt16(crc) >> 8) == options.data[options.data.count - 4],
               (UInt16(crc) & 0xFF) == options.data[options.data.count - 3]
         else {
-            throw NSError(domain: "Crc checksum failed...", code: 0, userInfo: nil)
+            throw Self.crcChecksumFailed
         }
 
         if content[0] == 0x2, content[1] == 0xD0 {
@@ -93,7 +89,7 @@ extension DanaKitEncryption {
             } else {
                 // The initial message
                 if options.data.count != 0x11 {
-                    throw NSError(domain: "Invalid length for TIME_INFORMATION", code: 0, userInfo: nil)
+                    throw Self.invalidTimeInformationLength
                 }
 
                 options.isEncryptionMode = false
@@ -117,6 +113,18 @@ extension DanaKitEncryption {
 
     private static var invalidContentLength: NSError {
         NSError(domain: "Invalid content length", code: 0, userInfo: nil)
+    }
+
+    private static var packageLengthMismatch: NSError {
+        NSError(domain: "Package length does not match the length attr.", code: 0, userInfo: nil)
+    }
+
+    private static var crcChecksumFailed: NSError {
+        NSError(domain: "Crc checksum failed...", code: 0, userInfo: nil)
+    }
+
+    private static var invalidTimeInformationLength: NSError {
+        NSError(domain: "Invalid length for TIME_INFORMATION", code: 0, userInfo: nil)
     }
 
     struct DecryptSecondLevelParams {
