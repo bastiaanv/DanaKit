@@ -222,7 +222,8 @@ class DanaUICoordinator: UINavigationController, @MainActor PumpManagerOnboardin
                 toBolusSpeed: { self.navigateTo(.bolusSpeed) },
                 toInsulinType: { self.navigateTo(.insulinType) },
                 toRefill: { cannulaOnly in self.navigateTo(cannulaOnly ? .refillCannulaOnly : .refillFull) },
-                didFinish: stepFinished
+                // Not stepFinished: the settings have already deleted the pump
+                didFinish: { self.completionDelegate?.completionNotifyingDidComplete(self) }
             )
             let view = DanaKitSettingsView(
                 viewModel: viewModel,
