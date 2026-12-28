@@ -81,7 +81,7 @@ extension DanaKitPumpManager {
     }
 
     /// A larger difference is not drift, but another time zone, daylight saving time or a clock set by hand
-    private static let maximumClockDrift: TimeInterval = .minutes(10)
+    private static let maximumClockDrift: TimeInterval = .minutes(2)
 
     /// Sets the pump to the right time over the open connection, and returns the time of the pump after that.
     /// The basal schedule follows the clock of the pump, so only the user may move it to another time zone
