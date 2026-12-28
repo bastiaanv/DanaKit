@@ -33155,6 +33155,18 @@
         }
       }
     },
+    "The pump can only change the basal rate on the whole hour. Change your basal schedule, so it starts at midnight and every change is on a whole hour." : {
+      "comment" : "Error description when the basal schedule has a change that is not on a whole hour",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pump can only change the basal rate on the whole hour. Change your basal schedule, so it starts at midnight and every change is on a whole hour."
+          }
+        }
+      }
+    },
     "The pump does not lock its buttons" : {
       "localizations" : {
         "ar" : {
