@@ -24,6 +24,12 @@ struct RefusedBolusTests {
         #expect(error == DanaKitPumpManagerError.bolusMaxViolation.localizedDescription)
     }
 
+    @Test func dailyMaxIsReportedAsDailyMax() async {
+        let (error, _) = await refusedBolus(answer: [0x02], errorState: 0x02)
+
+        #expect(error == DanaKitPumpManagerError.bolusInsulinLimitViolation.localizedDescription)
+    }
+
     @Test func otherErrorsDoNotReadTheStatus() async {
         let (error, pump) = await refusedBolus(answer: [0x80], errorState: 0x10)
 
