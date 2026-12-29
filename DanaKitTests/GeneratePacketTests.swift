@@ -405,6 +405,25 @@ import Testing
         #expect(try packet.generate() == Data())
     }
 
+    /// The pump is in UTC+9. The exact date should not depend on that, or on the time zone of the phone
+    @Test func parseGeneralGetPumpTimeWithUtc() throws {
+        let packet = DanaGeneralGetPumpTimeUtcWithTimezone()
+        let response = packet.parse(data: Data([0xB2, 0x78, 23, 12, 5, 11, 0, 0, 9]), usingUtc: true)
+        let data = try #require(response.data as? PacketGeneralGetPumpTimeUtcWithTimezone)
+
+        #expect(data.date == Date(timeIntervalSince1970: 1_701_774_000))
+        #expect(data.timezoneOffset == 9)
+    }
+
+    @Test func historyRequestsGetMoreTime() {
+        let history = DanaHistoryAll(options: PacketHistoryBase(from: nil, usingUtc: true))
+
+        #expect(PeripheralManager.timeout(opCode: history.opCode) == 21)
+        #expect(PeripheralManager.timeout(opCode: DanaPacketType.OPCODE_REVIEW__BOLUS) == 21)
+        #expect(PeripheralManager.timeout(opCode: DanaGeneralGetPumpTime().opCode) == 4)
+        #expect(PeripheralManager.timeout(opCode: DanaBolusStop().opCode) == 4)
+    }
+
     @Test func generateGeneralGetShippingInformation() throws {
         let packet = DanaGeneralGetShippingInformation()
 
