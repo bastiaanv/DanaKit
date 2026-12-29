@@ -9,7 +9,6 @@ struct DanaKitSettingsView: View {
     @Environment(\.insulinTintColor) var insulinTintColor
 
     @ObservedObject var viewModel: DanaKitSettingsViewModel
-    @State private var isSharePresented: Bool = false
     @State private var isManualTempBasalOptionsPresented: Bool = false
 
     var supportedInsulinTypes: [InsulinType]
@@ -516,13 +515,6 @@ struct DanaKitSettingsView: View {
             }
 
             Section {
-                Button(action: { self.isSharePresented = true }) {
-                    Text("Share Dana pump logs", comment: "DanaKit share logs")
-                }
-                .sheet(isPresented: $isSharePresented, onDismiss: {}, content: {
-                    ActivityViewController(activityItems: viewModel.getLogs())
-                })
-
                 Button(action: { viewModel.showingDeleteConfirmation = true }) {
                     Text("Delete Pump", comment: "Label for PumpManager deletion button")
                         .foregroundColor(guidanceColors.critical)

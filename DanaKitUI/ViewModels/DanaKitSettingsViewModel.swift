@@ -173,11 +173,6 @@ class DanaKitSettingsViewModel: ObservableObject {
         insulinType = type
     }
 
-    func getLogs() -> [URL] {
-        log.info(pumpManager.state.debugDescription)
-        return log.getDebugLogs()
-    }
-
     func toggleBleMode() {
         pumpManager.toggleBluetoothMode()
         isTogglingConnection = true
