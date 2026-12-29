@@ -26,11 +26,7 @@ extension DanaKitPumpManager {
                         ))
                     }
 
-                    if self.shouldSyncTime() {
-                        self.syncTime()
-                    }
-
-                    let pumpTime = self.fetchPumpTime()
+                    let pumpTime = self.shouldSyncTime() ? self.correctClockDrift() : self.fetchPumpTime()
                     if let pumpTime = pumpTime {
                         self.state.pumpTimeSyncedAt = Date.now
                         self.state.pumpTime = pumpTime
@@ -84,11 +80,61 @@ extension DanaKitPumpManager {
         }
     }
 
-    private func syncTime() {
-        syncPumpTime { error in
-            if let error = error {
-                self.log.error("Failed to automaticly sync pump time: \(error.localizedDescription)")
+    /// A larger difference is not drift, but another time zone, daylight saving time or a clock set by hand
+    private static let maximumClockDrift: TimeInterval = .minutes(2)
+
+    /// Sets the pump to the right time over the open connection, and returns the time of the pump after that.
+    /// The basal schedule follows the clock of the pump, so only the user may move it to another time zone
+    private func correctClockDrift() -> Date? {
+        guard let clock = fetchPumpClock() else {
+            return nil
+        }
+
+        let drift = clock.date.timeIntervalSinceNow
+        guard abs(drift) <= Self.maximumClockDrift else {
+            log.warning("Not correcting the pump time, the difference is too large to be drift: \(drift) sec")
+            return clock.time
+        }
+
+        do {
+            guard try setPumpTime(timeZone: state.pumpTimeZone ?? TimeZone.current) else {
+                log.error("Failed to correct the pump time: Pump rejected command")
+                return clock.time
             }
+        } catch {
+            log.error("Failed to correct the pump time: \(error.localizedDescription)")
+            return clock.time
+        }
+
+        log.info("Corrected the pump time by \(-drift) sec")
+        notifyClockAdjusted(by: -drift)
+        return fetchPumpTime()
+    }
+
+    /// Needs an open connection. The time zone is only used by pumps that have one
+    func setPumpTime(timeZone: TimeZone) throws -> Bool {
+        let packet: DanaKitBasePacket
+        if state.usingUtc {
+            let offsetInHours = round(Double(timeZone.secondsFromGMT(for: Date.now) / 3600))
+            packet = DanaGeneralSetPumpTimeUtcWithTimezone(options: PacketGeneralSetPumpTimeUtcWithTimezone(
+                time: Date.now,
+                zoneOffset: UInt8(truncatingIfNeeded: Int8(offsetInHours))
+            ))
+        } else {
+            packet = DanaGeneralSetPumpTime(options: PacketGeneralSetPumpTime(time: Date.now))
+        }
+
+        return try bluetooth.writeMessage(packet).success
+    }
+
+    func notifyClockAdjusted(by offset: TimeInterval) {
+        pumpDelegate.notify { delegate in
+            guard let delegate = delegate else {
+                self.log.error("Clock offset could not be reported -> Missing delegate")
+                return
+            }
+
+            delegate.pumpManager(self, didAdjustPumpClockBy: offset)
         }
     }
 
@@ -96,13 +142,16 @@ extension DanaKitPumpManager {
         guard state.allowAutomaticTimeSync else {
             return false
         }
-        guard let pumpTime = state.pumpTime else {
+        guard let lastRead = state.pumpTimeSyncedAt else {
             return false
         }
 
-        let pumpTimeComp = Calendar.current.dateComponents([.day], from: pumpTime)
-        let nowComp = Calendar.current.dateComponents([.day], from: Date.now)
-        return pumpTimeComp.day != nowComp.day
+        // A new day for the pump, which can start at another moment than on the phone
+        var calendar = Calendar.current
+        if state.usingUtc, let pumpTimeZone = state.pumpTimeZone {
+            calendar.timeZone = pumpTimeZone
+        }
+        return !calendar.isDate(lastRead, inSameDayAs: Date.now)
     }
 
     private func syncUserOptions() {
@@ -137,7 +186,13 @@ extension DanaKitPumpManager {
         }
     }
 
+    /// The time as shown on the pump
     func fetchPumpTime() -> Date? {
+        fetchPumpClock()?.time
+    }
+
+    /// The time as shown on the pump, and the exact moment of its clock
+    private func fetchPumpClock() -> (time: Date, date: Date)? {
         do {
             let timePacket: DanaKitBasePacket = state
                 .usingUtc ? DanaGeneralGetPumpTimeUtcWithTimezone() : DanaGeneralGetPumpTime()
@@ -150,15 +205,14 @@ extension DanaKitPumpManager {
 
             if let data = timeResult.data as? PacketGeneralGetPumpTimeUtcWithTimezone {
                 state.pumpTimeZone = TimeZone(secondsFromGMT: data.timezoneOffset * 3600)
+                return (data.time, data.date)
             }
 
-            let date = state.usingUtc ? (timeResult.data as? PacketGeneralGetPumpTimeUtcWithTimezone)?
-                .time : (timeResult.data as? PacketGeneralGetPumpTime)?.time
-            guard let date = date else {
+            guard let time = (timeResult.data as? PacketGeneralGetPumpTime)?.time else {
                 return nil
             }
 
-            return date
+            return (time, time)
         } catch {
             log.error("Failed to sync time: \(error.localizedDescription)")
             return nil
