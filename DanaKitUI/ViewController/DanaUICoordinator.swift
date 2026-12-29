@@ -55,6 +55,9 @@ class DanaUICoordinator: UINavigationController, @MainActor PumpManagerOnboardin
         screenStack.last ?? .firstRunScreen
     }
 
+    /// How many screens there were when the last one came into view
+    private(set) var shownScreenCount = 0
+
     private let colorPalette: LoopUIColorPalette
 
     private var pumpManager: DanaKitPumpManager
@@ -104,6 +107,15 @@ class DanaUICoordinator: UINavigationController, @MainActor PumpManagerOnboardin
             viewController.isModalInPresentation = false
             setViewControllers([viewController], animated: false)
         }
+    }
+
+    /// Going back only changes the view controllers. This is not called when a swipe back is cancelled.
+    /// A new screen can be added to the view controllers later than to `screenStack`, so that is not seen as going back
+    func navigationController(_: UINavigationController, didShow _: UIViewController, animated _: Bool) {
+        if viewControllers.count < shownScreenCount {
+            screenStack = Array(screenStack.prefix(viewControllers.count))
+        }
+        shownScreenCount = viewControllers.count
     }
 
     private func hostingController<Content: View>(
@@ -172,7 +184,7 @@ class DanaUICoordinator: UINavigationController, @MainActor PumpManagerOnboardin
             pumpManager.notifyStateDidChange()
             pumpManagerOnboardingDelegate?.pumpManagerOnboarding(didOnboardPumpManager: pumpManager)
 
-            let viewModel = DanaKitScanViewModel(pumpManager, nextStep: stepFinished)
+            let viewModel = DanaKitScanViewModel(pumpManager, nextStep: pairingFinished)
             return hostingController(
                 rootView: DanaKitScanView(viewModel: viewModel),
                 title: String(localized: "Pairing", comment: "Title for DanaKitScanView")
@@ -284,6 +296,15 @@ class DanaUICoordinator: UINavigationController, @MainActor PumpManagerOnboardin
                 title: String(localized: "Reservoir/cannula refill", comment: "Title for reservoir/cannula refill")
             )
         }
+    }
+
+    /// Pairing can finish after the user went back, or twice when the user came back to this screen
+    func pairingFinished() {
+        guard currentScreen == .deviceScanningScreen else {
+            return
+        }
+
+        stepFinished()
     }
 
     func stepFinished() {
