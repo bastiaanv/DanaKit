@@ -22,7 +22,15 @@ extension DanaKitEncryption {
         var passKeySecretBackup: Data
     }
 
+    /// Start(2) + length(1) + checksum(2) + end(2)
+    private static let overhead = 7
+
     func decrypt(_ options: inout DecryptParam) throws -> DecryptReturn {
+        // Every message has at least a type and an operation code
+        guard options.data.count >= Self.overhead + 2 else {
+            throw Self.invalidContentLength
+        }
+
         options.data = encodePacketSerialNumber(buffer: &options.data, deviceName: options.deviceName)
 
         if !options.isEncryptionMode, options.enhancedEncryption == 0 {
@@ -31,8 +39,8 @@ extension DanaKitEncryption {
             options.data = encodePacketPassKey(buffer: &options.data, passkeySecret: options.passKeySecret)
         }
 
-        guard options.data[2] == options.data.count - 7 else {
-            throw NSError(domain: "Package length does not match the length attr.", code: 0, userInfo: nil)
+        guard options.data[2] == options.data.count - Self.overhead else {
+            throw Self.packageLengthMismatch
         }
 
         var content = Data(options.data[3 ... (options.data.count - 5)])
@@ -45,16 +53,26 @@ extension DanaKitEncryption {
         guard (UInt16(crc) >> 8) == options.data[options.data.count - 4],
               (UInt16(crc) & 0xFF) == options.data[options.data.count - 3]
         else {
-            throw NSError(domain: "Crc checksum failed...", code: 0, userInfo: nil)
+            throw Self.crcChecksumFailed
         }
 
-        if content[0] == 0x2, content[1] == 0xD0, content[2] == 0x0 {
+        if content[0] == 0x2, content[1] == 0xD0 {
             // Response for DANAR_PACKET__OPCODE_ENCRYPTION__CHECK_PASSKEY
-            options.passKeySecret = options.passKeySecretBackup
+            guard content.count >= 3 else {
+                throw Self.invalidContentLength
+            }
+
+            if content[2] == 0x0 {
+                options.passKeySecret = options.passKeySecretBackup
+            }
         }
 
         if content[0] == 0x2, content[1] == 0xD2 {
             // Response for ??
+            guard content.count >= 4 else {
+                throw Self.invalidContentLength
+            }
+
             options.passKeySecret = Data([content[2], content[3]])
             options.passKeySecretBackup = Data([content[2], content[3]])
 
@@ -71,7 +89,7 @@ extension DanaKitEncryption {
             } else {
                 // The initial message
                 if options.data.count != 0x11 {
-                    throw NSError(domain: "Invalid length for TIME_INFORMATION", code: 0, userInfo: nil)
+                    throw Self.invalidTimeInformationLength
                 }
 
                 options.isEncryptionMode = false
@@ -91,6 +109,22 @@ extension DanaKitEncryption {
             passKeySecret: options.passKeySecret,
             passKeySecretBackup: options.passKeySecretBackup
         )
+    }
+
+    private static var invalidContentLength: NSError {
+        NSError(domain: "Invalid content length", code: 0, userInfo: nil)
+    }
+
+    private static var packageLengthMismatch: NSError {
+        NSError(domain: "Package length does not match the length attr.", code: 0, userInfo: nil)
+    }
+
+    private static var crcChecksumFailed: NSError {
+        NSError(domain: "Crc checksum failed...", code: 0, userInfo: nil)
+    }
+
+    private static var invalidTimeInformationLength: NSError {
+        NSError(domain: "Invalid length for TIME_INFORMATION", code: 0, userInfo: nil)
     }
 
     struct DecryptSecondLevelParams {
