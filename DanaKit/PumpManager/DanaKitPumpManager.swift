@@ -135,26 +135,26 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
     }
 
     #if targetEnvironment(simulator)
-    /// Simulator only: there is no CoreBluetooth here, so fabricate a connected, primed Dana-i and
-    /// report success after a short delay. This lets the setup flow finish and makes the pump
-    /// settings screens reachable without real hardware. Compiled out of device builds entirely.
-    public func connectSimulated(_ completion: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            self.state.deviceName = "DanaSim01"
-            self.state.bleIdentifier = "SIMULATOR"
-            self.state.hwModel = 0x09 // Dana-i (BLE5)
-            self.state.pumpProtocol = 0x0A
-            self.state.isConnected = true
-            self.state.reservoirLevel = 215
-            self.state.batteryRemaining = 85
-            self.state.batteryAge = Date.now
-            self.state.bolusState = .noBolus
-            self.state.lastStatusDate = Date.now
-            self.state.pumpTime = Date.now
-            self.notifyStateDidChange()
-            completion()
+        /// Simulator only: there is no CoreBluetooth here, so fabricate a connected, primed Dana-i and
+        /// report success after a short delay. This lets the setup flow finish and makes the pump
+        /// settings screens reachable without real hardware. Compiled out of device builds entirely.
+        public func connectSimulated(_ completion: @escaping () -> Void) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                self.state.deviceName = "DanaSim01"
+                self.state.bleIdentifier = "SIMULATOR"
+                self.state.hwModel = 0x09 // Dana-i (BLE5)
+                self.state.pumpProtocol = 0x0A
+                self.state.isConnected = true
+                self.state.reservoirLevel = 215
+                self.state.batteryRemaining = 85
+                self.state.batteryAge = Date.now
+                self.state.bolusState = .noBolus
+                self.state.lastStatusDate = Date.now
+                self.state.pumpTime = Date.now
+                self.notifyStateDidChange()
+                completion()
+            }
         }
-    }
     #endif
 
     func finishV3Pairing(_ pairingKey: Data, _ randomPairingKey: Data) throws {
@@ -347,11 +347,11 @@ extension DanaKitPumpManager: PumpManager {
 
     public func ensureCurrentPumpData(completion: ((Date?) -> Void)?) {
         #if targetEnvironment(simulator)
-        // No pump to poll in the simulator; report fresh data so Trio's periodic status polls and
-        // the settings screen don't hang or error against the absent device.
-        state.lastStatusDate = Date.now
-        completion?(state.lastStatusDate)
-        return
+            // No pump to poll in the simulator; report fresh data so Trio's periodic status polls and
+            // the settings screen don't hang or error against the absent device.
+            state.lastStatusDate = Date.now
+            completion?(state.lastStatusDate)
+            return
         #endif
 
         guard Date.now.timeIntervalSince(state.lastStatusDate) > .minutes(4) else {
@@ -418,8 +418,7 @@ extension DanaKitPumpManager: PumpManager {
                         self.disconnect()
 
                         self.log.error("Pump is suspended")
-                        completion(PumpManagerError.deviceState(DanaKitPumpManagerError.pumpSuspended))
-                        return
+                        return { completion(PumpManagerError.deviceState(DanaKitPumpManagerError.pumpSuspended)) }
                     }
 
                     do {
@@ -442,8 +441,7 @@ extension DanaKitPumpManager: PumpManager {
                             self.disconnect()
 
                             self.log.error("Pump rejected command. Data: \(result.rawData.base64EncodedString())")
-                            completion(PumpManagerError.deviceState(error))
-                            return
+                            return { completion(PumpManagerError.deviceState(error)) }
                         }
 
                         // Sync the pump time
@@ -492,7 +490,7 @@ extension DanaKitPumpManager: PumpManager {
                         self.logDeviceCommunication("Successfully started bolus!", type: .delegateResponse)
 
                         self.notifyStateDidChange()
-                        completion(nil)
+                        return { completion(nil) }
                     } catch {
                         self.state.bolusState = .noBolus
                         self.doseProgressState = nil
@@ -500,7 +498,9 @@ extension DanaKitPumpManager: PumpManager {
                         self.disconnect()
 
                         self.log.error("Failed to do bolus. Error: \(error.localizedDescription)")
-                        completion(PumpManagerError.connection(DanaKitPumpManagerError.unknown(error.localizedDescription)))
+                        return {
+                            completion(PumpManagerError.connection(DanaKitPumpManagerError.unknown(error.localizedDescription)))
+                        }
                     }
                 default:
                     self.log.error("Connection error")
@@ -508,8 +508,7 @@ extension DanaKitPumpManager: PumpManager {
                     self.doseProgressState = nil
                     self.notifyStateDidChange()
 
-                    completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))
-                    return
+                    return { completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result))) }
                 }
             }
         }
@@ -561,26 +560,28 @@ extension DanaKitPumpManager: PumpManager {
             // It is very likely that Loop is doing a bolus if the cancel action is triggerd
             // Therefore, we can reuse the connection and directly send the cancel command
             if self.bluetooth.isConnected, self.bluetooth.peripheral?.state == .connected {
-                self.doCancelAction(oldBolusState: oldBolusState, completion: completion)
+                self.doCancelAction(oldBolusState: oldBolusState, completion: completion)()
                 return
             }
 
             self.bluetooth.ensureConnected { result in
                 switch result {
                 case .success:
-                    self.doCancelAction(oldBolusState: oldBolusState, completion: completion)
+                    return self.doCancelAction(oldBolusState: oldBolusState, completion: completion)
                 default:
                     self.state.bolusState = oldBolusState
                     self.notifyStateDidChange()
 
-                    completion(.failure(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result))))
-                    return
+                    return { completion(.failure(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))) }
                 }
             }
         }
     }
 
-    private func doCancelAction(oldBolusState: BolusState, completion: @escaping (PumpManagerResult<DoseEntry?>) -> Void) {
+    private func doCancelAction(
+        oldBolusState: BolusState,
+        completion: @escaping (PumpManagerResult<DoseEntry?>) -> Void
+    ) -> CommandReply {
         do {
             let result = try bluetooth.writeMessage(DanaBolusStop())
 
@@ -588,8 +589,7 @@ extension DanaKitPumpManager: PumpManager {
                 state.bolusState = oldBolusState
                 notifyStateDidChange()
 
-                completion(.failure(PumpManagerError.communication(nil)))
-                return
+                return { completion(.failure(PumpManagerError.communication(nil))) }
             }
 
             let bolusCancelledAt = Date.now
@@ -603,8 +603,7 @@ extension DanaKitPumpManager: PumpManager {
             notifyStateDidChange()
 
             guard let doseEntry = state.bolusDose else {
-                completion(.success(nil))
-                return
+                return { completion(.success(nil)) }
             }
 
             log.info("Successfully cancelled bolus - \(doseEntry.deliveredUnits)U of \(doseEntry.value)U")
@@ -618,14 +617,16 @@ extension DanaKitPumpManager: PumpManager {
             state.bolusDose = nil
 
             sendCancelEvent(dose)
-            completion(.success(nil))
+            return { completion(.success(nil)) }
         } catch {
             state.bolusState = oldBolusState
             notifyStateDidChange()
             disconnect()
 
             log.error("Failed to cancel bolus. Error: \(error.localizedDescription)")
-            completion(.failure(PumpManagerError.communication(DanaKitPumpManagerError.unknown(error.localizedDescription))))
+            return {
+                completion(.failure(PumpManagerError.communication(DanaKitPumpManagerError.unknown(error.localizedDescription))))
+            }
         }
     }
 
@@ -724,8 +725,7 @@ extension DanaKitPumpManager: PumpManager {
                     guard self.state.basalDeliveryOrdinal != .suspended else {
                         self.log.error("Pump is suspended")
                         self.disconnect()
-                        completion(PumpManagerError.deviceState(DanaKitPumpManagerError.pumpSuspended))
-                        return
+                        return { completion(PumpManagerError.deviceState(DanaKitPumpManagerError.pumpSuspended)) }
                     }
 
                     do {
@@ -755,16 +755,17 @@ extension DanaKitPumpManager: PumpManager {
                             } else {
                                 self.disconnect()
                                 self.log.error("Temp basal below 15 min is unsupported (floor duration)")
-                                completion(
-                                    PumpManagerError
-                                        .configuration(
-                                            DanaKitPumpManagerError
-                                                .failedTempBasalAdjustment(
-                                                    "Temp basal below 15 min is unsupported... (floor duration)"
-                                                )
-                                        )
-                                )
-                                return
+                                return {
+                                    completion(
+                                        PumpManagerError
+                                            .configuration(
+                                                DanaKitPumpManagerError
+                                                    .failedTempBasalAdjustment(
+                                                        "Temp basal below 15 min is unsupported... (floor duration)"
+                                                    )
+                                            )
+                                    )
+                                }
                             }
                         }
 
@@ -787,14 +788,15 @@ extension DanaKitPumpManager: PumpManager {
                             guard result.success else {
                                 self.disconnect()
                                 self.log.error("Could not cancel old temp basal")
-                                completion(
-                                    PumpManagerError
-                                        .configuration(
-                                            DanaKitPumpManagerError
-                                                .failedTempBasalAdjustment("Could not cancel old temp basal")
-                                        )
-                                )
-                                return
+                                return {
+                                    completion(
+                                        PumpManagerError
+                                            .configuration(
+                                                DanaKitPumpManagerError
+                                                    .failedTempBasalAdjustment("Could not cancel old temp basal")
+                                            )
+                                    )
+                                }
                             }
 
                             self.log.info("Successfully canceled old temp basal")
@@ -818,7 +820,7 @@ extension DanaKitPumpManager: PumpManager {
 
                             self.log.info("Successfully cancelled temp basal")
                             self.logDeviceCommunication("Successfully cancelled temp basal", type: .delegateResponse)
-                            completion(nil)
+                            return { completion(nil) }
 
                         } else if duration == .minutes(15) {
                             let packet = DanaLoopSetTemporaryBasal(options: PacketLoopSetTemporaryBasal(
@@ -830,14 +832,15 @@ extension DanaKitPumpManager: PumpManager {
 
                             guard result.success else {
                                 self.log.error("Pump rejected command (15 min)")
-                                completion(
-                                    PumpManagerError
-                                        .configuration(
-                                            DanaKitPumpManagerError
-                                                .failedTempBasalAdjustment("Pump rejected command (15 min)")
-                                        )
-                                )
-                                return
+                                return {
+                                    completion(
+                                        PumpManagerError
+                                            .configuration(
+                                                DanaKitPumpManagerError
+                                                    .failedTempBasalAdjustment("Pump rejected command (15 min)")
+                                            )
+                                    )
+                                }
                             }
 
                             self.reportBasal(
@@ -851,7 +854,7 @@ extension DanaKitPumpManager: PumpManager {
 
                             self.log.info("Successfully started 15 min temp basal")
                             self.logDeviceCommunication("Successfully started 15 min temp basal", type: .delegateResponse)
-                            completion(nil)
+                            return { completion(nil) }
 
                         } else if duration == .minutes(30) {
                             let packet = DanaLoopSetTemporaryBasal(options: PacketLoopSetTemporaryBasal(
@@ -863,14 +866,15 @@ extension DanaKitPumpManager: PumpManager {
 
                             guard result.success else {
                                 self.log.error("Pump rejected command (30 min)")
-                                completion(
-                                    PumpManagerError
-                                        .configuration(
-                                            DanaKitPumpManagerError
-                                                .failedTempBasalAdjustment("Pump rejected command (30 min)")
-                                        )
-                                )
-                                return
+                                return {
+                                    completion(
+                                        PumpManagerError
+                                            .configuration(
+                                                DanaKitPumpManagerError
+                                                    .failedTempBasalAdjustment("Pump rejected command (30 min)")
+                                            )
+                                    )
+                                }
                             }
 
                             self.reportBasal(
@@ -885,7 +889,7 @@ extension DanaKitPumpManager: PumpManager {
                             self.log.info("Successfully started 30 min temp basal")
                             self.logDeviceCommunication("Successfully started 30 min temp basal", type: .delegateResponse)
 
-                            completion(nil)
+                            return { completion(nil) }
 
                         } else {
                             // Full hour
@@ -901,14 +905,15 @@ extension DanaKitPumpManager: PumpManager {
 
                             guard result.success else {
                                 self.log.error("Pump rejected command (full hour)")
-                                completion(
-                                    PumpManagerError
-                                        .configuration(
-                                            DanaKitPumpManagerError
-                                                .failedTempBasalAdjustment("Pump rejected command (full hour)")
-                                        )
-                                )
-                                return
+                                return {
+                                    completion(
+                                        PumpManagerError
+                                            .configuration(
+                                                DanaKitPumpManagerError
+                                                    .failedTempBasalAdjustment("Pump rejected command (full hour)")
+                                            )
+                                    )
+                                }
                             }
 
                             self.reportBasal(
@@ -924,18 +929,22 @@ extension DanaKitPumpManager: PumpManager {
                             self.log.info(log)
                             self.logDeviceCommunication(log, type: .delegateResponse)
 
-                            completion(nil)
+                            return { completion(nil) }
                         }
                     } catch {
                         self.disconnect()
 
                         self.log.error("Failed to set temp basal. Error: \(error.localizedDescription)")
-                        completion(PumpManagerError.communication(DanaKitPumpManagerError.unknown(error.localizedDescription)))
+                        return {
+                            completion(
+                                PumpManagerError
+                                    .communication(DanaKitPumpManagerError.unknown(error.localizedDescription))
+                            )
+                        }
                     }
                 default:
                     self.log.error("Connection error")
-                    completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))
-                    return
+                    return { completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result))) }
                 }
             }
         }
@@ -1029,14 +1038,15 @@ extension DanaKitPumpManager: PumpManager {
                             guard result.success else {
                                 self.disconnect()
                                 self.log.error("Could not cancel old temp basal")
-                                completion(
-                                    PumpManagerError
-                                        .configuration(
-                                            DanaKitPumpManagerError
-                                                .failedTempBasalAdjustment("Could not cancel old temp basal")
-                                        )
-                                )
-                                return
+                                return {
+                                    completion(
+                                        PumpManagerError
+                                            .configuration(
+                                                DanaKitPumpManagerError
+                                                    .failedTempBasalAdjustment("Could not cancel old temp basal")
+                                            )
+                                    )
+                                }
                             }
 
                             self.log.info("Successfully canceled old temp basal")
@@ -1054,8 +1064,9 @@ extension DanaKitPumpManager: PumpManager {
 
                         guard result.success else {
                             self.log.error("Pump rejected command")
-                            completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedSuspensionAdjustment))
-                            return
+                            return {
+                                completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedSuspensionAdjustment))
+                            }
                         }
 
                         let dose = UnfinalizedDose(suspendStartTime: Date.now)
@@ -1090,17 +1101,21 @@ extension DanaKitPumpManager: PumpManager {
 
                         self.log.info("Insulin delivery suspended!")
                         self.logDeviceCommunication("Insulin delivery suspended!", type: .delegateResponse)
-                        completion(nil)
+                        return { completion(nil) }
                     } catch {
                         self.disconnect()
 
                         self.log.error("Failed to suspend delivery. Error: \(error.localizedDescription)")
-                        completion(PumpManagerError.communication(DanaKitPumpManagerError.unknown(error.localizedDescription)))
+                        return {
+                            completion(
+                                PumpManagerError
+                                    .communication(DanaKitPumpManagerError.unknown(error.localizedDescription))
+                            )
+                        }
                     }
                 default:
                     self.log.error("Connection error")
-                    completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))
-                    return
+                    return { completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result))) }
                 }
             }
         }
@@ -1127,8 +1142,9 @@ extension DanaKitPumpManager: PumpManager {
 
                         guard result.success else {
                             self.log.error("Pump rejected command")
-                            completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedSuspensionAdjustment))
-                            return
+                            return {
+                                completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedSuspensionAdjustment))
+                            }
                         }
 
                         self.state.lastStatusPumpDateTime = pumpTime ?? Date.now
@@ -1160,17 +1176,21 @@ extension DanaKitPumpManager: PumpManager {
 
                         self.log.info("Insulin delivery resumed!")
                         self.logDeviceCommunication("Insulin delivery resumed!", type: .delegateResponse)
-                        completion(nil)
+                        return { completion(nil) }
                     } catch {
                         self.disconnect()
 
                         self.log.error("Failed to suspend delivery. Error: \(error.localizedDescription)")
-                        completion(PumpManagerError.communication(DanaKitPumpManagerError.unknown(error.localizedDescription)))
+                        return {
+                            completion(
+                                PumpManagerError
+                                    .communication(DanaKitPumpManagerError.unknown(error.localizedDescription))
+                            )
+                        }
                     }
                 default:
                     self.log.error("Connection error")
-                    completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))
-                    return
+                    return { completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result))) }
                 }
             }
         }
@@ -1206,8 +1226,12 @@ extension DanaKitPumpManager: PumpManager {
                         guard result.success else {
                             self.disconnect()
                             self.log.error("Pump rejected command (setting rates)")
-                            completion(.failure(PumpManagerError.configuration(DanaKitPumpManagerError.failedBasalAdjustment)))
-                            return
+                            return {
+                                completion(.failure(
+                                    PumpManagerError
+                                        .configuration(DanaKitPumpManagerError.failedBasalAdjustment)
+                                ))
+                            }
                         }
 
                         let activatePacket = DanaBasalSetProfileNumber(options: PacketBasalSetProfileNumber(
@@ -1219,14 +1243,22 @@ extension DanaKitPumpManager: PumpManager {
 
                         guard activateResult.success else {
                             self.log.error("Pump rejected command (activate profile)")
-                            completion(.failure(PumpManagerError.configuration(DanaKitPumpManagerError.failedBasalAdjustment)))
-                            return
+                            return {
+                                completion(.failure(
+                                    PumpManagerError
+                                        .configuration(DanaKitPumpManagerError.failedBasalAdjustment)
+                                ))
+                            }
                         }
 
                         guard let schedule = DailyValueSchedule<Double>(dailyItems: scheduleItems) else {
                             self.log.error("Failed to convert schedule")
-                            completion(.failure(PumpManagerError.configuration(DanaKitPumpManagerError.failedBasalGeneration)))
-                            return
+                            return {
+                                completion(.failure(
+                                    PumpManagerError
+                                        .configuration(DanaKitPumpManagerError.failedBasalGeneration)
+                                ))
+                            }
                         }
 
                         self.state.basalSchedule = basal
@@ -1234,20 +1266,21 @@ extension DanaKitPumpManager: PumpManager {
 
                         self.log.info("Basal schedule synced!")
                         self.logDeviceCommunication("Basal schedule synced!", type: .delegateResponse)
-                        completion(.success(schedule))
+                        return { completion(.success(schedule)) }
                     } catch {
                         self.disconnect()
 
                         self.log.error("Failed to suspend delivery. Error: \(error.localizedDescription)")
-                        completion(.failure(
-                            PumpManagerError
-                                .communication(DanaKitPumpManagerError.unknown(error.localizedDescription))
-                        ))
+                        return {
+                            completion(.failure(
+                                PumpManagerError
+                                    .communication(DanaKitPumpManagerError.unknown(error.localizedDescription))
+                            ))
+                        }
                     }
                 default:
                     self.log.error("Connection error")
-                    completion(.failure(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result))))
-                    return
+                    return { completion(.failure(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))) }
                 }
             }
         }
@@ -1259,7 +1292,7 @@ extension DanaKitPumpManager: PumpManager {
             self.logDeviceCommunication("Syncing user settings...", type: .delegate)
 
             self.bluetooth.ensureConnected { [weak self] result in
-                guard let self else { return }
+                guard let self else { return { completion(false) } }
 
                 switch result {
                 case .success:
@@ -1269,22 +1302,20 @@ extension DanaKitPumpManager: PumpManager {
                         self.disconnect()
                         guard result.success else {
                             self.log.error("Pump rejected command (user options)")
-                            completion(false)
-                            return
+                            return { completion(false) }
                         }
 
                         self.log.info("User settings synced!")
                         self.logDeviceCommunication("User settings synced!", type: .delegateResponse)
-                        completion(true)
+                        return { completion(true) }
                     } catch {
                         self.log.error("error caught \(error.localizedDescription)")
                         self.disconnect()
-                        completion(false)
+                        return { completion(false) }
                     }
                 default:
                     self.log.error("Connection error")
-                    completion(false)
-                    return
+                    return { completion(false) }
                 }
             }
         }
@@ -1308,11 +1339,12 @@ extension DanaKitPumpManager: PumpManager {
                         guard basalResult.success else {
                             self.log.error("Pump refused to send basal rates back")
                             self.disconnect()
-                            completion(.failure(
-                                PumpManagerError
-                                    .configuration(DanaKitPumpManagerError.unknown("Pump refused to send basal rates back"))
-                            ))
-                            return
+                            return {
+                                completion(.failure(
+                                    PumpManagerError
+                                        .configuration(DanaKitPumpManagerError.unknown("Pump refused to send basal rates back"))
+                                ))
+                            }
                         }
 
                         let bolusResult = try self.bluetooth.writeMessage(DanaBolusGetStepInformation())
@@ -1320,49 +1352,57 @@ extension DanaKitPumpManager: PumpManager {
                         self.disconnect()
                         guard bolusResult.success else {
                             self.log.error("Pump refused to send bolus step back")
-                            completion(.failure(
-                                PumpManagerError
-                                    .configuration(DanaKitPumpManagerError.unknown("Pump refused to send bolus step back"))
-                            ))
-                            return
+                            return {
+                                completion(.failure(
+                                    PumpManagerError
+                                        .configuration(DanaKitPumpManagerError.unknown("Pump refused to send bolus step back"))
+                                ))
+                            }
                         }
 
                         guard let basalData = basalResult.data as? PacketBasalGetRate,
                               let bolusData = bolusResult.data as? PacketBolusGetStepInformation
                         else {
                             self.log.error("Pump sent back unexpected delivery limits")
-                            completion(.failure(
-                                PumpManagerError
-                                    .configuration(DanaKitPumpManagerError.unknown("Pump sent back unexpected delivery limits"))
-                            ))
-                            return
+                            return {
+                                completion(.failure(
+                                    PumpManagerError
+                                        .configuration(
+                                            DanaKitPumpManagerError
+                                                .unknown("Pump sent back unexpected delivery limits")
+                                        )
+                                ))
+                            }
                         }
 
                         self.log.info("Delivery settings received!")
                         self.logDeviceCommunication("Delivery settings received!", type: .delegateResponse)
 
-                        completion(.success(DeliveryLimits(
-                            maximumBasalRate: LoopQuantity(
-                                unit: .internationalUnitsPerHour,
-                                doubleValue: basalData.maxBasal
-                            ),
-                            maximumBolus: LoopQuantity(
-                                unit: .internationalUnit,
-                                doubleValue: bolusData.maxBolus
-                            )
-                        )))
+                        return {
+                            completion(.success(DeliveryLimits(
+                                maximumBasalRate: LoopQuantity(
+                                    unit: .internationalUnitsPerHour,
+                                    doubleValue: basalData.maxBasal
+                                ),
+                                maximumBolus: LoopQuantity(
+                                    unit: .internationalUnit,
+                                    doubleValue: bolusData.maxBolus
+                                )
+                            )))
+                        }
                     } catch {
                         self.log.error("error caught \(error.localizedDescription)")
                         self.disconnect()
-                        completion(.failure(
-                            PumpManagerError
-                                .communication(DanaKitPumpManagerError.unknown(error.localizedDescription))
-                        ))
+                        return {
+                            completion(.failure(
+                                PumpManagerError
+                                    .communication(DanaKitPumpManagerError.unknown(error.localizedDescription))
+                            ))
+                        }
                     }
                 default:
                     self.log.error("Connection error")
-                    completion(.failure(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result))))
-                    return
+                    return { completion(.failure(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))) }
                 }
             }
         }
@@ -1392,8 +1432,7 @@ extension DanaKitPumpManager: PumpManager {
 
                         guard isAccepted else {
                             self.log.error("Failed to sync pump time: Pump rejected command")
-                            completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedTimeAdjustment))
-                            return
+                            return { completion(PumpManagerError.configuration(DanaKitPumpManagerError.failedTimeAdjustment)) }
                         }
 
                         self.notifyClockAdjusted(by: offset)
@@ -1401,16 +1440,20 @@ extension DanaKitPumpManager: PumpManager {
                         self.log.info("Pump time synced!")
                         self.logDeviceCommunication("Pump time synced!", type: .delegateResponse)
 
-                        completion(nil)
+                        return { completion(nil) }
                     } catch {
                         self.disconnect()
                         self.log.error("Failed to sync time. Error: \(error.localizedDescription)")
-                        completion(PumpManagerError.communication(DanaKitPumpManagerError.unknown(error.localizedDescription)))
+                        return {
+                            completion(
+                                PumpManagerError
+                                    .communication(DanaKitPumpManagerError.unknown(error.localizedDescription))
+                            )
+                        }
                     }
                 default:
                     self.log.error("Connection error")
-                    completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))
-                    return
+                    return { completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result))) }
                 }
             }
         }

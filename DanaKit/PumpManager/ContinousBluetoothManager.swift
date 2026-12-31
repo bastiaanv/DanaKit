@@ -142,12 +142,12 @@ class ContinousBluetoothManager: NSObject, BluetoothManager {
         }
     }
 
-    func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _: String = #function) {
+    func ensureConnected(_ command: @escaping ConnectionCommand, _: String = #function) {
         if isConnected {
             resetConnectionCompletion()
             pumpManager?.logDeviceCommunication("Dana - Connection is ok!", type: .connection)
             updateInitialState()
-            completion(.success)
+            command(.success)()
 
         } else if !forcedDisconnect {
             reconnect { result in
@@ -156,14 +156,14 @@ class ContinousBluetoothManager: NSObject, BluetoothManager {
                     self.pumpManager?.logDeviceCommunication("Dana - Couldn't reconnect", type: .connection)
 
                     self.resetConnectionCompletion()
-                    completion(.failure(NSError(domain: "Couldn't reconnect", code: -1)))
+                    command(.failure(NSError(domain: "Couldn't reconnect", code: -1)))()
                     return
                 }
 
                 self.resetConnectionCompletion()
                 self.pumpManager?.logDeviceCommunication("Dana - Reconnected!", type: .connection)
                 self.updateInitialState()
-                completion(.success)
+                command(.success)()
             }
         } else {
             // We aren't connected, the user has disconnected the pump by hand
@@ -174,7 +174,7 @@ class ContinousBluetoothManager: NSObject, BluetoothManager {
             )
 
             resetConnectionCompletion()
-            completion(.failure(NSError(domain: "Device is forced disconnected...", code: -1)))
+            command(.failure(NSError(domain: "Device is forced disconnected...", code: -1)))()
         }
     }
 
