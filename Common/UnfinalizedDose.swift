@@ -13,6 +13,9 @@ public class UnfinalizedDose: NSObject {
     public let automatic: Bool?
     public let doseId: UUID?
 
+    /// Only set for a bolus the pump never answered: from when the pump's history has to be read to find it
+    public var unansweredHistoryStart: Date?
+
     public convenience init(
         units: Double,
         duration: TimeInterval,
@@ -211,6 +214,7 @@ public class UnfinalizedDose: NSObject {
             automatic: automatic,
             doseId: doseId
         )
+        unansweredHistoryStart = rawValue["unansweredHistoryStart"] as? Date
     }
 
     public var rawValue: RawValue {
@@ -226,6 +230,7 @@ public class UnfinalizedDose: NSObject {
         raw["insulinType"] = insulinType?.rawValue
         raw["automatic"] = automatic
         raw["doseId"] = doseId?.uuidString
+        raw["unansweredHistoryStart"] = unansweredHistoryStart
         return raw
     }
 }

@@ -1,6 +1,15 @@
 import CoreBluetooth
 import SwiftUI
 
+enum DanaKitWriteError: LocalizedError {
+    /// The command was sent, but no (readable) answer came back. The pump can have acted on it
+    case noResponse
+
+    var errorDescription: String? {
+        "Timeout has been hit..."
+    }
+}
+
 class PeripheralManager: NSObject {
     private let log = DanaLogger(category: "PeripheralManager")
 
@@ -106,7 +115,7 @@ class PeripheralManager: NSObject {
         _ = writeQ.wait(timeout: .now() + timeout)
 
         guard let response = release() else {
-            throw NSError(domain: "Timeout has been hit...", code: 0, userInfo: nil)
+            throw DanaKitWriteError.noResponse
         }
 
         return response

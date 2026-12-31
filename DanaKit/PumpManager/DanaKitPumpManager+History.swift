@@ -19,6 +19,7 @@ extension DanaKitPumpManager {
                     if let tempBasalEvent = self.getTempBasalEvent() {
                         events.append(contentsOf: tempBasalEvent)
                     }
+                    self.settleUnansweredBolus(&events)
                     if let pendingBolus = self.state.bolusDose {
                         events.append(NewPumpEvent.bolus(
                             dose: pendingBolus.toDoseEntry(endDate: nil),
@@ -162,6 +163,35 @@ extension DanaKitPumpManager {
         }
     }
 
+    /// Replaces the record of an unanswered bolus in `events`, which come from the history of the pump, by the finished
+    /// dose. Without a record the bolus is assumed to be delivered in full once it would have ended, as is done for a
+    /// bolus during which the connection is lost: IOB can then be too high, but never too low.
+    func settleUnansweredBolus(_ events: inout [NewPumpEvent]) {
+        guard state.hasUnansweredBolus, let bolus = state.bolusDose else {
+            return
+        }
+
+        if let index = events.lastIndex(where: {
+            guard let dose = $0.dose, dose.type == .bolus else {
+                return false
+            }
+            return abs(dose.programmedUnits - bolus.value) < 0.01
+        }) {
+            log.info("Unanswered bolus of \(bolus.value)U was found in the history of the pump")
+            events.remove(at: index)
+        } else if Date.now > bolus.expectedEndDate.addingTimeInterval(.minutes(1)) {
+            log.warning("Unanswered bolus of \(bolus.value)U was not found in the history of the pump, assuming it was delivered")
+        } else {
+            // Can still be running, so it stays pending until the next sync
+            return
+        }
+
+        bolus.deliveredUnits = bolus.value
+        let dose = bolus.toDoseEntry(endDate: bolus.expectedEndDate)
+        events.append(NewPumpEvent.bolus(dose: dose, date: dose.startDate))
+        state.bolusDose = nil
+    }
+
     private func syncHistory() -> [NewPumpEvent] {
         var hasHistoryModeBeenActivate = false
         do {
@@ -174,8 +204,13 @@ extension DanaKitPumpManager {
 
             hasHistoryModeBeenActivate = true
 
+            // Another command can have moved the date past an unanswered bolus, which still has to be found
+            let historyStart = min(
+                state.bolusDose?.unansweredHistoryStart ?? state.lastStatusPumpDateTime,
+                state.lastStatusPumpDateTime
+            )
             let fetchHistoryPacket =
-                DanaHistoryAll(options: PacketHistoryBase(from: state.lastStatusPumpDateTime, usingUtc: state.usingUtc))
+                DanaHistoryAll(options: PacketHistoryBase(from: historyStart, usingUtc: state.usingUtc))
             let fetchHistoryResult = try bluetooth.writeMessage(fetchHistoryPacket)
             guard fetchHistoryResult.success else {
                 return []
