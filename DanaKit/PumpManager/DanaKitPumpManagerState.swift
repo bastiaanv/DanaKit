@@ -264,6 +264,11 @@ public struct DanaKitPumpManagerState: RawRepresentable, Equatable {
 
     public var bolusDose: UnfinalizedDose?
 
+    /// Whether the last bolus command got no answer, and is not settled yet
+    var hasUnansweredBolus: Bool {
+        bolusDose?.unansweredHistoryStart != nil
+    }
+
     public var ble5Keys = Data([0, 0, 0, 0, 0, 0])
 
     public var pairingKey = Data([0, 0, 0, 0, 0, 0])

@@ -34,12 +34,17 @@ public class DanaKitPumpManager: DeviceManager, @unchecked Sendable {
         false
     }
 
-    init(state: DanaKitPumpManagerState, dateGenerator _: @escaping () -> Date = Date.init) {
+    init(
+        state: DanaKitPumpManagerState,
+        bluetooth: BluetoothManager? = nil,
+        dateGenerator _: @escaping () -> Date = Date.init
+    ) {
         self.state = state
         oldState = DanaKitPumpManagerState(rawValue: state.rawValue)
 
-        bluetooth = self.state.isUsingContinuousMode ? ContinousBluetoothManager() : InteractiveBluetoothManager()
-        bluetooth.pumpManager = self
+        self.bluetooth = bluetooth ??
+            (state.isUsingContinuousMode ? ContinousBluetoothManager() : InteractiveBluetoothManager())
+        self.bluetooth.pumpManager = self
 
         DispatchQueue.main.async {
             DanaLogger.pumpManager = self
@@ -351,7 +356,8 @@ extension DanaKitPumpManager: PumpManager {
         return
         #endif
 
-        guard Date.now.timeIntervalSince(state.lastStatusDate) > .minutes(4) else {
+        // An unanswered bolus has to be looked up in the history of the pump, however fresh the last status is
+        guard state.hasUnansweredBolus || Date.now.timeIntervalSince(state.lastStatusDate) > .minutes(4) else {
             log
                 .warning(
                     "Skipping status update because pumpData is fresh: \(Date.now.timeIntervalSince(state.lastStatusDate)) sec"
@@ -406,6 +412,12 @@ extension DanaKitPumpManager: PumpManager {
             return
         }
 
+        guard !state.hasUnansweredBolus else {
+            log.error("The previous bolus was not answered, and can still be running")
+            completion(.deviceState(DanaKitPumpManagerError.pumpIsBusy))
+            return
+        }
+
         pumpQueue.async {
             let duration = self.estimatedDuration(toBolus: units)
             self.log.info("Enact bolus, units: \(units)U, duration: \(duration)sec")
@@ -428,6 +440,15 @@ extension DanaKitPumpManager: PumpManager {
                         completion(PumpManagerError.deviceState(DanaKitPumpManagerError.pumpSuspended))
                         return
                     }
+
+                    // Created before sending: without an answer, the write only returns once it has timed out
+                    let doseEntry = UnfinalizedDose(
+                        units: units,
+                        duration: duration,
+                        activationType: activationType,
+                        insulinType: self.state.insulinType,
+                        doseId: doseId
+                    )
 
                     do {
                         self.lastReportedBolusStep = 0
@@ -454,42 +475,13 @@ extension DanaKitPumpManager: PumpManager {
                         self.state.lastStatusPumpDateTime = self.fetchPumpTime() ?? Date.now
                         self.state.lastStatusDate = Date.now
 
-                        let doseEntry = UnfinalizedDose(
-                            units: units,
-                            duration: duration,
-                            activationType: activationType,
-                            insulinType: self.state.insulinType,
-                            doseId: doseId
-                        )
-
                         self.doseProgressState = DanaKitDoseProgressState(total: units)
 
                         if !self.isPriming {
                             self.state.bolusDose = doseEntry
                             self.state.bolusState = .inProgress
 
-                            let dose = doseEntry.toDoseEntry(endDate: nil)
-                            self.pumpDelegate.notify { delegate in
-                                guard let delegate = delegate else {
-                                    self.log.error("Dose could not be reported -> Missing delegate")
-                                    return
-                                }
-
-                                let event = NewPumpEvent.bolus(
-                                    dose: dose,
-                                    date: dose.startDate
-                                )
-                                do {
-                                    try await delegate.pumpManager(
-                                        self,
-                                        hasNewPumpEvents: [event],
-                                        lastReconciliation: self.state.lastStatusDate,
-                                        replacePendingEvents: false
-                                    )
-                                } catch {
-                                    self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
-                                }
-                            }
+                            self.reportStartedBolus(doseEntry)
                         }
 
                         self.log.info("Successfully started bolus!")
@@ -498,12 +490,27 @@ extension DanaKitPumpManager: PumpManager {
                         self.notifyStateDidChange()
                         completion(nil)
                     } catch {
+                        // The pump can be delivering this bolus, so it has to count as insulin on board. The next sync
+                        // looks it up in the history of the pump
+                        let isUnanswered = error is DanaKitWriteError && !self.isPriming
+                        if isUnanswered {
+                            doseEntry.unansweredHistoryStart = self.state.lastStatusPumpDateTime
+                            self.state.bolusDose = doseEntry
+                            self.reportStartedBolus(doseEntry)
+                        }
+
                         self.state.bolusState = .noBolus
                         self.doseProgressState = nil
                         self.notifyStateDidChange()
                         self.disconnect()
 
                         self.log.error("Failed to do bolus. Error: \(error.localizedDescription)")
+                        guard !isUnanswered else {
+                            self.logDeviceCommunication("No answer to the bolus command, delivery is uncertain", type: .error)
+                            completion(.uncertainDelivery)
+                            return
+                        }
+
                         completion(PumpManagerError.connection(DanaKitPumpManagerError.unknown(error.localizedDescription)))
                     }
                 default:
@@ -515,6 +522,31 @@ extension DanaKitPumpManager: PumpManager {
                     completion(PumpManagerError.connection(DanaKitPumpManagerError.noConnection(result)))
                     return
                 }
+            }
+        }
+    }
+
+    private func reportStartedBolus(_ doseEntry: UnfinalizedDose) {
+        let dose = doseEntry.toDoseEntry(endDate: nil)
+        pumpDelegate.notify { delegate in
+            guard let delegate = delegate else {
+                self.log.error("Dose could not be reported -> Missing delegate")
+                return
+            }
+
+            let event = NewPumpEvent.bolus(
+                dose: dose,
+                date: dose.startDate
+            )
+            do {
+                try await delegate.pumpManager(
+                    self,
+                    hasNewPumpEvents: [event],
+                    lastReconciliation: self.state.lastStatusDate,
+                    replacePendingEvents: false
+                )
+            } catch {
+                self.handlePumpDelegateError(method: "hasNewPumpEvents", error)
             }
         }
     }
@@ -1712,6 +1744,11 @@ public extension DanaKitPumpManager {
     internal func checkBolusDone() {
         guard let doseEntry = state.bolusDose else {
             // Disconnect was done after bolus was complete!
+            return
+        }
+
+        guard doseEntry.unansweredHistoryStart == nil else {
+            // Reported as uncertain already. The next sync looks it up in the history of the pump
             return
         }
 
