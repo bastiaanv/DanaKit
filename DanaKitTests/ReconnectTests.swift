@@ -95,6 +95,7 @@ struct ReconnectTests {
                 } else {
                     continuation.resume(returning: false)
                 }
+                return {}
             }
             bluetooth.managerQueue.sync {
                 bluetooth.centralManager(bluetooth.manager, didConnect: peripheral)

@@ -197,19 +197,20 @@ private final class ClockPump: NSObject, BluetoothManager, @unchecked Sendable {
         }
     }
 
-    func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _: String) {
+    func ensureConnected(_ command: @escaping ConnectionCommand, _: String) {
         let isBusy = lock.withLock {
             _connectionRequests += 1
             defer { isReserved = true }
             return isReserved
         }
         guard !isBusy else {
-            completion(.busy)
+            command(.busy)()
             return
         }
 
-        completion(.success)
+        let reply = command(.success)
         lock.withLock { isReserved = false }
+        reply()
     }
 
     var peripheral: CBPeripheral?

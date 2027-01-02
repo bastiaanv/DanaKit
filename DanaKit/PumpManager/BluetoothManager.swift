@@ -13,6 +13,13 @@ public enum ConnectionResult {
     case busy
 }
 
+/// Tells the caller how a command went
+typealias CommandReply = () -> Void
+
+/// Uses the connection, or handles not getting one. It does not answer the caller itself but returns the reply, so the
+/// connection is free again by the time the caller hears about it and can send the next command
+typealias ConnectionCommand = (ConnectionResult) -> CommandReply
+
 public struct DanaPumpScan {
     let bleIdentifier: String
     let name: String
@@ -45,7 +52,7 @@ protocol BluetoothManager: AnyObject, CBCentralManagerDelegate {
 
     func writeMessage(_ packet: DanaKitBasePacket) throws -> (any DanaParsePacketProtocol)
     func disconnect(_ peripheral: CBPeripheral, force: Bool) -> Void
-    func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _ identifier: String) -> Void
+    func ensureConnected(_ command: @escaping ConnectionCommand, _ identifier: String) -> Void
 }
 
 extension BluetoothManager {
@@ -125,8 +132,8 @@ extension BluetoothManager {
         connectionCompletion = completion
     }
 
-    func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _ identifier: String = #function) {
-        ensureConnected(completion, identifier)
+    func ensureConnected(_ command: @escaping ConnectionCommand, _ identifier: String = #function) {
+        ensureConnected(command, identifier)
     }
 
     func resetConnectionCompletion() {

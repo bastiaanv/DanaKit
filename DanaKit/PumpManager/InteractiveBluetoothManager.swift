@@ -37,10 +37,11 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
         self.manager = nil
     }
 
-    func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _ identifier: String = #function) {
+    func ensureConnected(_ command: @escaping ConnectionCommand, _ identifier: String = #function) {
         guard !_isConnecting.testAndSet() else {
             log.error("Failed to connect: Bluetooth manager is busy (requested by \(identifier))")
-            completion(.busy)
+            // The reservation belongs to another command, so leave it alone
+            command(.busy)()
             return
         }
 
@@ -66,8 +67,9 @@ class InteractiveBluetoothManager: NSObject, BluetoothManager {
                 self.updateInitialState()
             }
 
-            completion(result)
+            let reply = command(result)
             self.isConnecting = false
+            reply()
         }
 
         // Device still has an active connection with pump and is probably busy with something

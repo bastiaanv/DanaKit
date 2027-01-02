@@ -36,7 +36,6 @@ extension DanaKitPumpManager {
                     self.state.lastStatusDate = Date.now
                     self.disconnect()
 
-                    self.issueHeartbeatIfNeeded()
                     self.notifyStateDidChange()
 
                     self.pumpDelegate.notify { delegate in
@@ -71,10 +70,13 @@ extension DanaKitPumpManager {
                     }
 
                     self.log.info("Sync successful!")
-                    completion?(Date.now)
+                    return {
+                        // The heartbeat makes the app send commands of its own
+                        self.issueHeartbeatIfNeeded()
+                        completion?(Date.now)
+                    }
                 default:
-                    completion?(nil)
-                    return
+                    return { completion?(nil) }
                 }
             }
         }

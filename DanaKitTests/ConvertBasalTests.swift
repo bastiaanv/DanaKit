@@ -71,7 +71,7 @@ private final class RecordingPump: NSObject, BluetoothManager, @unchecked Sendab
         return DanaParsePacket<String>(success: true, rawData: Data(), data: nil)
     }
 
-    func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _: String) { completion(.success) }
+    func ensureConnected(_ command: @escaping ConnectionCommand, _: String) { command(.success)() }
 
     var peripheral: CBPeripheral?
     var peripheralManager: PeripheralManager?

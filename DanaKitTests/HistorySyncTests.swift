@@ -91,6 +91,6 @@ private class HistoryBluetoothManager: NSObject, BluetoothManager {
     }
 
     func disconnect(_: CBPeripheral, force _: Bool) {}
-    func ensureConnected(_ completion: @escaping (ConnectionResult) -> Void, _: String) { completion(.success) }
+    func ensureConnected(_ command: @escaping ConnectionCommand, _: String) { command(.success)() }
     func centralManagerDidUpdateState(_: CBCentralManager) {}
 }
